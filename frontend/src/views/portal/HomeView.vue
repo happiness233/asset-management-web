@@ -8,6 +8,7 @@ import { ElMessage } from 'element-plus'
 import { fetchRecommend, fetchOverview, type ListingVO } from '@/api'
 import ListingCard from '@/components/ListingCard.vue'
 import FeatureBanner from '@/components/FeatureBanner.vue'
+import { useUserStore } from '@/stores/user'
 import { copyContactEmail } from '@/utils/contact'
 import { featureLock, isFeatureReadonly, loadFeatures } from '@/utils/features'
 
@@ -123,6 +124,30 @@ function goHall(to: string) {
 const NOTICE_ACK_KEY = 'asset-practice-notice-ack'
 const noticeVisible = ref(false)
 const demoAccount = { username: 'demo_viewer', password: 'Demo@123456' }
+const demoLoading = ref(false)
+const userStore = useUserStore()
+
+/**
+ * 一键体验后台：用弹窗里展示的只读账号自动登录并进入后台。
+ *
+ * 只是把「打开登录页 → 手输账号密码 → 提交」这三步合起来，
+ * **认证流程与正常登录完全一致**（后端照常校验密码、发 token、走 SessionGuard），
+ * 没有任何绕过。当前若已有登录态，会被演示账号替换。
+ */
+async function oneClickDemo() {
+  if (demoLoading.value) return
+  demoLoading.value = true
+  try {
+    const res = await userStore.login(demoAccount.username, demoAccount.password)
+    ackNotice()
+    ElMessage.success(`已以「${res.user.nickname || demoAccount.username}」登录，可直接浏览后台`)
+    router.push(res.user.role === 'ADMIN' ? '/admin/dashboard' : '/')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '演示账号登录失败，请稍后重试')
+  } finally {
+    demoLoading.value = false
+  }
+}
 
 function ackNotice() {
   noticeVisible.value = false
@@ -285,7 +310,19 @@ onMounted(() => {
       </ul>
 
       <div class="notice-account">
-        <div class="na-title">后台演示账号 · 只读</div>
+        <div class="na-head">
+          <span class="na-title">后台演示账号 · 只读</span>
+          <el-button
+            class="na-try"
+            size="small"
+            type="warning"
+            plain
+            :loading="demoLoading"
+            @click="oneClickDemo"
+          >
+            一键体验后台
+          </el-button>
+        </div>
         <div class="na-row"><span>账号</span><code>{{ demoAccount.username }}</code></div>
         <div class="na-row"><span>密码</span><code>{{ demoAccount.password }}</code></div>
         <p class="na-tip">
@@ -335,10 +372,19 @@ onMounted(() => {
   border-radius: 8px;
   padding: 12px 14px;
 }
+.na-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
 .na-title {
   font-weight: 600;
   color: #92400e;
-  margin-bottom: 8px;
+}
+.na-try {
+  flex: none;
 }
 .na-row {
   display: flex;
