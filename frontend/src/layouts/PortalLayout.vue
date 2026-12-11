@@ -11,6 +11,7 @@ import {
   type CsTicketVO, type CsCategory
 } from '@/api'
 import { connectCsSse } from '@/utils/cs-sse'
+import { CONTACT_MAILTO } from '@/utils/contact'
 import { loadFeatures, isFeatureOff, isFeatureReadonly, featureForRole } from '@/utils/features'
 
 const route = useRoute()
@@ -479,6 +480,12 @@ onMounted(loadUnread)
           <p class="practice-note">
             本站为<strong>个人练习项目</strong>，非商业用途；全部数据为虚构演示数据，不构成真实交易或法律意见。
           </p>
+          <p class="contact-line">
+            如需商业授权、定制开发或技术交流，欢迎邮件联系：
+            <a class="contact-mail" :href="CONTACT_MAILTO" title="点击写邮件">
+              <img class="mail-img" src="/img/mail-on-dark.png" alt="联系邮箱" />
+            </a>
+          </p>
           <p>
             法拍信息以法院公告为准，平台不代收交易资金。
           </p>
@@ -801,6 +808,29 @@ onMounted(loadUnread)
 .copyright .practice-note strong {
   color: #fde68a;
   font-weight: 600;
+}
+
+/* 联系方式：邮箱是图片，必须与文字基线对齐 */
+.copyright .contact-line {
+  color: #9ca3af;
+}
+
+.contact-mail {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -3px;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.contact-mail:hover {
+  opacity: 0.75;
+}
+
+.mail-img {
+  display: block;
+  height: 17px;
+  width: auto;
 }
 
 @media (max-width: 1100px) {

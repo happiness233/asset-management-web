@@ -8,6 +8,7 @@ import { ElMessage } from 'element-plus'
 import { fetchRecommend, fetchOverview, type ListingVO } from '@/api'
 import ListingCard from '@/components/ListingCard.vue'
 import FeatureBanner from '@/components/FeatureBanner.vue'
+import { CONTACT_MAILTO } from '@/utils/contact'
 import { featureLock, isFeatureReadonly, loadFeatures } from '@/utils/features'
 
 const router = useRouter()
@@ -285,6 +286,13 @@ onMounted(() => {
           个人与企业账号可在「注册」页自助创建。
         </p>
       </div>
+
+      <p class="notice-contact">
+        如需商业授权、定制开发或技术交流，欢迎邮件联系：
+        <a class="contact-mail" :href="CONTACT_MAILTO" title="点击写邮件">
+          <img class="mail-img" src="/img/mail-on-light.png" alt="联系邮箱" />
+        </a>
+      </p>
     </div>
 
     <template #footer>
@@ -347,6 +355,31 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.7;
   color: #a16207;
+}
+
+/* 联系方式：邮箱是图片，与文字基线对齐 */
+.notice-contact {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.notice-contact .contact-mail {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -3px;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.notice-contact .contact-mail:hover {
+  opacity: 0.75;
+}
+
+.notice-contact .mail-img {
+  display: block;
+  height: 16px;
+  width: auto;
 }
 
 .home {
