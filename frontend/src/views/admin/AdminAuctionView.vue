@@ -14,8 +14,11 @@ import {
   type AuctionSessionView
 } from '@/api'
 import { thumbOf } from '@/utils/media'
+import { useReadOnly } from '@/utils/readonly'
 
 const route = useRoute()
+/** 账号级只读：能看场次与报名名单，不能新建场次 */
+const ro = useReadOnly()
 const router = useRouter()
 const loading = ref(true)
 const sessions = ref<AuctionSessionView[]>([])
@@ -69,7 +72,7 @@ function goDetail(s: AuctionSessionView) {
       <div class="stats ap-head-right">
         <span><b>{{ sessions.length }}</b> 场次</span>
         <span><b>{{ endingSoon }}</b> 报名中/待开拍</span>
-        <el-button type="primary" @click="publishVisible = true">+ 新建法拍场次</el-button>
+        <el-button type="primary" :disabled="ro.disabled" :title="ro.tip" @click="publishVisible = true">+ 新建法拍场次</el-button>
       </div>
     </div>
 

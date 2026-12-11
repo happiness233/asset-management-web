@@ -23,10 +23,13 @@ import TypeTag from '@/components/TypeTag.vue'
 import { exportToCsv, stampedName } from '@/utils/export'
 import { useUserStore } from '@/stores/user'
 import { thumbOf } from '@/utils/media'
+import { useReadOnly } from '@/utils/readonly'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+/** 账号级只读：删除 / 分配 / 成交 / 标记无效一律置灰（服务端也会 403） */
+const ro = useReadOnly()
 
 const loading = ref(false)
 const groups = ref<LeadGroupVO[]>([])
@@ -478,10 +481,10 @@ onUnmounted(onMockDataChange(() => {
             已选 <b>{{ selected.length }}</b> 条
             <template v-if="stats.pending">· 全站待跟进 <b>{{ stats.pending }}</b> 条，建议 24 小时内首次联系</template>
           </span>
-          <el-button size="small" type="danger" plain :disabled="!selected.length" @click="onBatchDelete">
+          <el-button size="small" type="danger" plain :disabled="!selected.length || ro.disabled" :title="ro.tip" @click="onBatchDelete">
             批量删除{{ selected.length ? '（' + selected.length + '）' : '' }}
           </el-button>
-          <el-button size="small" :disabled="!selected.length" @click="openAssign">
+          <el-button size="small" :disabled="!selected.length || ro.disabled" :title="ro.tip" @click="openAssign">
             批量分配跟进人
           </el-button>
         </div>
@@ -547,6 +550,8 @@ onUnmounted(onMockDataChange(() => {
                 text
                 type="success"
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="onDealByLead(asLead(row))"
               >成交</el-button>
               <el-button
@@ -554,9 +559,11 @@ onUnmounted(onMockDataChange(() => {
                 text
                 type="info"
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="markInvalid(asLead(row))"
               >无效</el-button>
-              <el-button text type="danger" size="small" @click="onDeleteLead(asLead(row))">删除</el-button>
+              <el-button text type="danger" size="small" :disabled="ro.disabled" :title="ro.tip" @click="onDeleteLead(asLead(row))">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -589,7 +596,7 @@ onUnmounted(onMockDataChange(() => {
       </el-form>
       <template #footer>
         <el-button @click="assignVisible = false">取消</el-button>
-        <el-button type="primary" :loading="assigning" @click="confirmAssign">确认分配</el-button>
+        <el-button type="primary" :loading="assigning" :disabled="ro.disabled" @click="confirmAssign">确认分配</el-button>
       </template>
     </el-dialog>
   </div>

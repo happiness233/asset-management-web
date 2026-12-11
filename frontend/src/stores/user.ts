@@ -48,6 +48,13 @@ export const useUserStore = defineStore('user', () => {
   )
   const isEnterprise = computed(() => user.value?.role === 'ENTERPRISE')
 
+  /**
+   * 账号级只读：可浏览后台各模块，但**不能写、不能看敏感明文**。
+   * 服务端在 AdminPermissionInterceptor（写操作）与 FeatureSwitchInterceptor（敏感读）
+   * 各拦一道；前端只负责把按钮置灰，让用户不必点下去才知道没权限。
+   */
+  const isReadOnly = computed(() => !!user.value?.readOnly)
+
   /** 是否具备「发布资产 / 法拍」权限（企业用户且资质已认证） */
   const canPublish = computed(
     () => isAdmin.value || (isEnterprise.value && user.value?.enterpriseStatus === 'APPROVED')
@@ -129,7 +136,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   return {
-    token, user, isLogin, isAdmin, isSuperAdmin, isSystemAdmin, isEnterprise, canPublish,
+    token, user, isLogin, isAdmin, isSuperAdmin, isSystemAdmin, isEnterprise, isReadOnly, canPublish,
     enterpriseStatus, displayName, roleLabel,
     login, setLoginState, patchUser, refreshProfile, logout
   }

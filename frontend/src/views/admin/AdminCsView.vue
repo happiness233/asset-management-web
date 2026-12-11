@@ -13,6 +13,10 @@ import {
   type CsTicketVO, type CsDetailVO, type CsStatus, type CsCategory
 } from '@/api'
 import { connectCsSse, type CsSseEvent } from '@/utils/cs-sse'
+import { useReadOnly } from '@/utils/readonly'
+
+/** 只读演示账号：能看工单与对话，不能认领/回复/关闭（服务端 403） */
+const ro = useReadOnly()
 
 const loading = ref(false)
 const rows = ref<CsTicketVO[]>([])
@@ -284,13 +288,13 @@ onUnmounted(() => detachSse?.())
       </div>
       <template #footer>
         <el-button @click="detailVisible = false">关闭窗口</el-button>
-        <el-button v-if="detail && detail.ticket.status !== 'CLOSED'" @click="onAssign">
+        <el-button v-if="detail && detail.ticket.status !== 'CLOSED'" :disabled="ro.disabled" :title="ro.tip" @click="onAssign">
           {{ detail.ticket.handlerName ? '转交给我' : '认领工单' }}
         </el-button>
-        <el-button v-if="detail && detail.ticket.status === 'CLOSED'" @click="onReopen">重新打开</el-button>
-        <el-button v-if="detail && detail.ticket.status !== 'CLOSED'" type="warning" @click="onClose">关闭工单</el-button>
+        <el-button v-if="detail && detail.ticket.status === 'CLOSED'" :disabled="ro.disabled" :title="ro.tip" @click="onReopen">重新打开</el-button>
+        <el-button v-if="detail && detail.ticket.status !== 'CLOSED'" type="warning" :disabled="ro.disabled" :title="ro.tip" @click="onClose">关闭工单</el-button>
         <el-button v-if="detail && detail.ticket.status !== 'CLOSED'" type="primary"
-          :loading="sending" @click="onReply">发送</el-button>
+          :loading="sending" :disabled="ro.disabled" :title="ro.tip" @click="onReply">发送</el-button>
       </template>
     </el-dialog>
   </div>

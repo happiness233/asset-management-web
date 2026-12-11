@@ -22,8 +22,11 @@ import { useUserStore } from '@/stores/user'
 import { useSensitiveReveal } from '@/composables/useSensitiveReveal'
 import AdminSentHistory from './components/AdminSentHistory.vue'
 import { thumbOf, canPreviewImage } from '@/utils/media'
+import { useReadOnly } from '@/utils/readonly'
 
 const userStore = useUserStore()
+/** 账号级只读：审核 / 封禁 / 删除 / 发信 / 查看明文一律置灰（服务端 403） */
+const ro = useReadOnly()
 const route = useRoute()
 const loading = ref(true)
 const rows = ref<AccountRow[]>([])
@@ -672,7 +675,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
       <el-button type="primary" @click="onSearch">查询</el-button>
       <el-button @click="onReset">重置</el-button>
       <el-button @click="load">刷新</el-button>
-      <el-button type="primary" plain :disabled="!selected.length" @click="openBatchMessage">
+      <el-button type="primary" plain :disabled="!selected.length || ro.disabled" :title="ro.tip" @click="openBatchMessage">
         批量发消息{{ selected.length ? '（' + selected.length + '）' : '' }}
       </el-button>
     </div>
@@ -755,7 +758,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
               {{ row.enterpriseStatus === 'PENDING' ? '去审核' : '详情' }}
             </el-button>
             <!-- 行内快捷发信：不必先打开详情再切消息页；多选群发走顶部按钮 -->
-            <el-button text type="success" size="small" @click="openSendMessage(row)">
+            <el-button text type="success" size="small" :disabled="ro.disabled" :title="ro.tip" @click="openSendMessage(row)">
               站内信
             </el-button>
             <!-- 已注销：只能恢复 -->
@@ -764,6 +767,8 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
               text
               type="success"
               size="small"
+              :disabled="ro.disabled"
+              :title="ro.tip"
               @click="onRestore(asRow(row))"
             >恢复</el-button>
             <template v-else>
@@ -772,6 +777,8 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
                 text
                 type="danger"
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="openBan(row)"
               >封禁</el-button>
               <el-button
@@ -779,20 +786,25 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
                 text
                 type="success"
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="onUnban(asRow(row))"
               >解封</el-button>
               <el-button
                 v-if="row.status === 'DISABLED' && !userStore.isSuperAdmin"
-                :disabled="row.unbanStatus === 'PENDING'"
+                :disabled="row.unbanStatus === 'PENDING' || ro.disabled"
                 text
                 type="warning"
                 size="small"
+                :title="ro.tip"
                 @click="openUnbanRequest(asRow(row))"
               >{{ row.unbanStatus === 'PENDING' ? '解封待复核' : '申请解封' }}</el-button>
               <el-button
                 text
                 type="danger"
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="openDelete(row)"
               >删除</el-button>
             </template>
@@ -827,9 +839,9 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
               text
               type="primary"
               size="small"
-              :disabled="revealLock.locked"
+              :disabled="revealLock.locked" :title="revealLock.shortTip"
               @click="onRevealPhone"
-            >{{ revealLock.locked ? '已停用' : '查看完整' }}</el-button>
+            >{{ revealLock.locked ? (ro.isReadOnly ? '只读不可见' : '已停用') : '查看完整' }}</el-button>
           </el-descriptions-item>
           <el-descriptions-item label="注册邀请码">
             <span class="mono">{{ current.inviteCode || '—' }}</span>
@@ -959,9 +971,9 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
               text
               type="primary"
               size="small"
-              :disabled="revealLock.locked"
+              :disabled="revealLock.locked" :title="revealLock.shortTip"
               @click="onRevealIdCard"
-            >{{ revealLock.locked ? '已停用' : '查看完整' }}</el-button>
+            >{{ revealLock.locked ? (ro.isReadOnly ? '只读不可见' : '已停用') : '查看完整' }}</el-button>
             <span v-if="revealedIdCard" class="cell-sub">（本次查看已留痕）</span>
           </el-descriptions-item>
           <el-descriptions-item label="实名状态">
@@ -1033,7 +1045,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
 
             <AdminSentHistory :account-name="current.displayName" />
             <div class="drawer-actions">
-              <el-button type="primary" plain @click="openSendMessage(current)">发送站内信</el-button>
+              <el-button type="primary" plain :disabled="ro.disabled" :title="ro.tip" @click="openSendMessage(current)">发送站内信</el-button>
             </div>
             <p class="send-hint">发送前可先看上方「最近发送记录」；批量通知请用列表顶部「批量发消息」。</p>
         
@@ -1049,8 +1061,8 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
             </template>
           </el-alert>
           <div v-if="userStore.isSuperAdmin" class="drawer-actions">
-            <el-button type="success" @click="reviewUnbanRequest(current, true)">同意解封</el-button>
-            <el-button @click="reviewUnbanRequest(current, false)">驳回申请</el-button>
+            <el-button type="success" :disabled="ro.disabled" :title="ro.tip" @click="reviewUnbanRequest(current, true)">同意解封</el-button>
+            <el-button :disabled="ro.disabled" :title="ro.tip" @click="reviewUnbanRequest(current, false)">驳回申请</el-button>
           </div>
           <el-tag v-else type="info" size="small">仅超级管理员可复核解封</el-tag>
         </template>
@@ -1068,9 +1080,9 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
             </template>
           </el-alert>
           <div class="drawer-actions">
-            <el-button v-if="userStore.isSuperAdmin" type="danger" @click="approveCancel(current)">同意注销</el-button>
+            <el-button v-if="userStore.isSuperAdmin" type="danger" :disabled="ro.disabled" :title="ro.tip" @click="approveCancel(current)">同意注销</el-button>
             <el-tag v-else type="info" size="small">仅超级管理员可确认注销</el-tag>
-            <el-button @click="rejectCancel(current)">驳回申请</el-button>
+            <el-button :disabled="ro.disabled" :title="ro.tip" @click="rejectCancel(current)">驳回申请</el-button>
           </div>
         </template>
 
@@ -1081,7 +1093,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
 
         <!-- 一项通过入口：企业资质与经办人实名常常同时待审，避免"先企业再个人"来回点 -->
         <div v-if="bothPending" class="actions both-actions">
-          <el-button type="success" :loading="submitting" @click="onApproveBoth">
+          <el-button type="success" :loading="submitting" :disabled="ro.disabled" :title="ro.tip" @click="onApproveBoth">
             一并通过（企业资质 + 经办人实名）
           </el-button>
           <span class="cell-sub">两项材料都已提交，可一次性完成审核</span>
@@ -1097,10 +1109,10 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
             placeholder="驳回时必填，例如：营业执照与信用代码不一致 / 授权书未盖章"
           />
           <div class="actions">
-            <el-button type="success" :loading="submitting" @click="onApprove">
+            <el-button type="success" :loading="submitting" :disabled="ro.disabled" :title="ro.tip" @click="onApprove">
               通过企业认证
             </el-button>
-            <el-button type="danger" plain :loading="submitting" @click="onReject">
+            <el-button type="danger" plain :loading="submitting" :disabled="ro.disabled" :title="ro.tip" @click="onReject">
               驳 回
             </el-button>
           </div>
@@ -1116,10 +1128,10 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
             </template>
           </el-alert>
           <div class="actions">
-            <el-button type="success" :loading="submitting" @click="onApproveIdentity">
+            <el-button type="success" :loading="submitting" :disabled="ro.disabled" :title="ro.tip" @click="onApproveIdentity">
               通过经办人实名
             </el-button>
-            <el-button type="danger" plain :loading="submitting" @click="onRejectIdentity">
+            <el-button type="danger" plain :loading="submitting" :disabled="ro.disabled" :title="ro.tip" @click="onRejectIdentity">
               驳回实名
             </el-button>
           </div>
@@ -1177,7 +1189,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
       </template>
       <template #footer>
         <el-button @click="banVisible = false">取消</el-button>
-        <el-button type="danger" :loading="banning" @click="confirmBan">确认封禁</el-button>
+        <el-button type="danger" :loading="banning" :disabled="ro.disabled" :title="ro.tip" @click="confirmBan">确认封禁</el-button>
       </template>
     </el-dialog>
 
@@ -1224,7 +1236,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
       </template>
       <template #footer>
         <el-button @click="deleteVisible = false">取消</el-button>
-        <el-button type="danger" :loading="deleting" @click="confirmDelete">确认删除</el-button>
+        <el-button type="danger" :loading="deleting" :disabled="ro.disabled" :title="ro.tip" @click="confirmDelete">确认删除</el-button>
       </template>
     </el-dialog>
 
@@ -1274,7 +1286,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
       </template>
       <template #footer>
         <el-button @click="msgVisible = false">取消</el-button>
-        <el-button type="primary" :loading="msgSending" @click="confirmSendMessage">发送</el-button>
+        <el-button type="primary" :loading="msgSending" :disabled="ro.disabled" :title="ro.tip" @click="confirmSendMessage">发送</el-button>
       </template>
     </el-dialog>
 

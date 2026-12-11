@@ -3,6 +3,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { revealSensitive } from '@/api'
 import { featureLock } from '@/utils/features'
+import { withReadOnly } from '@/utils/readonly'
 
 /**
  * 后台查看完整敏感信息（手机号 / 身份证号）的统一逻辑。
@@ -24,10 +25,12 @@ export function useSensitiveReveal() {
    * 功能开关：`ADMIN_REVEAL` 被停用时，查看完整手机号/身份证的按钮要锁住。
    *
    * 它是「敏感读」——接口是 GET，所以只读模式对它无效（服务端按 OFF 处理）。
-   * 这里必须用 `write: false`：按"读动作"调用，避免被 READONLY 误判成锁定，
-   * 真正的只读也拦不住它，所以服务端把 READONLY 当 OFF 处理，两边口径一致。
+   * 这里必须用 `write: false`：按"读动作"调用，避免被 READONLY 误判成锁定。
+   *
+   * 账号级只读是另一道：`withReadOnly` 把 read_only=1 的账号也锁住，
+   * 与服务端 FeatureSwitchInterceptor 对只读账号直接 403 的口径一致。
    */
-  const revealLock = computed(() => featureLock('ADMIN_REVEAL', { write: false }))
+  const revealLock = computed(() => withReadOnly(featureLock('ADMIN_REVEAL', { write: false })))
 
   const keyOf = (accountId: number, field: 'phone' | 'idCard') => `${accountId}:${field}`
   const valueOf = (accountId: number, field: 'phone' | 'idCard') =>

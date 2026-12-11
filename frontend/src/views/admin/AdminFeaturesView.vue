@@ -13,6 +13,10 @@ import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchAdminFeatures, updateFeature, type AdminFeatureVO, type FeatureState } from '@/api'
 import { loadFeatures } from '@/utils/features'
+import { useReadOnly } from '@/utils/readonly'
+
+/** 只读演示账号：能看开关清单，不能调整/恢复（服务端 403） */
+const ro = useReadOnly()
 
 interface FeatureRow extends AdminFeatureVO {
   children?: FeatureRow[]
@@ -432,12 +436,14 @@ onMounted(load)
 
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(asFeature(row))">调整</el-button>
+            <el-button link type="primary" size="small" :disabled="ro.disabled" :title="ro.tip" @click="openEdit(asFeature(row))">调整</el-button>
             <el-button
               v-if="asFeature(row).state !== 'ON'"
               link
               type="success"
               size="small"
+              :disabled="ro.disabled"
+              :title="ro.tip"
               @click="restoreNow(asFeature(row))"
             >立即恢复</el-button>
           </template>
@@ -518,7 +524,7 @@ onMounted(load)
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submit">确认调整</el-button>
+        <el-button type="primary" :disabled="ro.disabled" @click="submit">确认调整</el-button>
       </template>
     </el-dialog>
   </div>

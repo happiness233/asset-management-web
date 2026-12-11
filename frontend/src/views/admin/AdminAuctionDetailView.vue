@@ -17,9 +17,12 @@ import {
   AUCTION_STATUS_LABELS, AUCTION_SIGNUP_LABELS,
   type AuctionSessionView, type AuctionSignup, type AuctionOutcome, type ListingVO
 } from '@/api'
+import { useReadOnly } from '@/utils/readonly'
 
 const route = useRoute()
 const router = useRouter()
+/** 账号级只读：能看场次与报名名单，不能编辑/录入结果/审核报名（服务端 403） */
+const ro = useReadOnly()
 
 const loading = ref(true)
 const session = ref<AuctionSessionView | null>(null)
@@ -196,19 +199,25 @@ async function onDelete() {
           </el-tag>
           <el-button
             v-if="session.result?.outcome !== 'SOLD'"
+            :disabled="ro.disabled"
+            :title="ro.tip"
             @click="openEdit"
           >编辑场次</el-button>
-          <el-button type="primary" @click="openResult">录入结果</el-button>
+          <el-button type="primary" :disabled="ro.disabled" :title="ro.tip" @click="openResult">录入结果</el-button>
           <el-button
             v-if="session.result?.outcome === 'UNSOLD'"
             type="warning"
             plain
+            :disabled="ro.disabled"
+            :title="ro.tip"
             @click="onReopen"
           >重新开拍</el-button>
           <el-button
             v-if="session.result?.outcome === 'WITHDRAWN'"
             type="danger"
             plain
+            :disabled="ro.disabled"
+            :title="ro.tip"
             @click="onDelete"
           >删除场次</el-button>
         </div>
@@ -279,8 +288,8 @@ async function onDelete() {
           <el-table-column label="操作" width="130" fixed="right">
             <template #default="{ row }">
               <template v-if="row.signupStatus === 'PENDING'">
-                <el-button text type="success" size="small" @click="onReview(asSignup(row), true)">通过</el-button>
-                <el-button text type="danger" size="small" @click="onReview(asSignup(row), false)">驳回</el-button>
+                <el-button text type="success" size="small" :disabled="ro.disabled" :title="ro.tip" @click="onReview(asSignup(row), true)">通过</el-button>
+                <el-button text type="danger" size="small" :disabled="ro.disabled" :title="ro.tip" @click="onReview(asSignup(row), false)">驳回</el-button>
               </template>
               <span v-else class="cell-sub">已处理</span>
             </template>
@@ -328,7 +337,7 @@ async function onDelete() {
         />
         <template #footer>
           <el-button @click="resultVisible = false">取消</el-button>
-          <el-button type="primary" @click="submitResult">确认录入</el-button>
+          <el-button type="primary" :disabled="ro.disabled" :title="ro.tip" @click="submitResult">确认录入</el-button>
         </template>
       </el-dialog>
     </template>

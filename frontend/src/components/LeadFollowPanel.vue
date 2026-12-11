@@ -11,9 +11,12 @@ import {
   updateLeadStatus, LEAD_STATUS_LABELS, leadFollowLabel,
   type LeadVO, type LeadStatus
 } from '@/api'
+import { useReadOnly } from '@/utils/readonly'
 
 const props = defineProps<{ lead: LeadVO }>()
 const emit = defineEmits<{ (e: 'updated'): void }>()
+/** 只读演示账号：可以看跟进记录，但不能保存（服务端同样 403） */
+const ro = useReadOnly()
 
 const FOLLOWABLE: LeadStatus[] = ['FOLLOWING', 'VALID', 'INVALID']
 const TERMINAL: LeadStatus[] = ['DEAL', 'CLOSED', 'CANCELLED']
@@ -133,7 +136,7 @@ async function submit() {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="saving" @click="submit">保存跟进</el-button>
+          <el-button type="primary" :loading="saving" :disabled="ro.disabled" :title="ro.tip" @click="submit">保存跟进</el-button>
         </el-form-item>
       </el-form>
     </div>

@@ -15,6 +15,7 @@ import {
 import TypeTag from '@/components/TypeTag.vue'
 import { onMockDataChange } from '@/api'
 import { featureLock } from '@/utils/features'
+import { withReadOnly } from '@/utils/readonly'
 
 const loading = ref(true)
 const rows = ref<ListingVO[]>([])
@@ -73,8 +74,8 @@ function openReview(row: unknown) {
   drawerVisible.value = true
 }
 
-/** 功能开关：资产审核被停用/只读时，通过/驳回都要锁住 */
-const reviewLock = computed(() => featureLock('ADMIN_REVIEW'))
+/** 功能开关：资产审核被停用/只读时，通过/驳回都要锁住；账号只读时同样锁住 */
+const reviewLock = computed(() => withReadOnly(featureLock('ADMIN_REVIEW')))
 
 async function onApprove() {
   if (!current.value) return

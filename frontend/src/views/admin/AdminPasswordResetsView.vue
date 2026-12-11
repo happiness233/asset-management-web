@@ -14,6 +14,10 @@ import {
   fetchAdminPasswordResets, approvePasswordReset, rejectPasswordReset,
   type PasswordResetRowVO, type PasswordResetStatus
 } from '@/api'
+import { useReadOnly } from '@/utils/readonly'
+
+/** 只读演示账号：能看待处理清单，不能核实/驳回/重新生成（服务端 403） */
+const ro = useReadOnly()
 
 const loading = ref(false)
 const rows = ref<PasswordResetRowVO[]>([])
@@ -233,10 +237,10 @@ onMounted(load)
           <template #default="{ row }">
             <!-- 短信自助记录是用户自己走完的，后台不提供"重新生成"，否则会绕开手机验证 -->
             <template v-if="asRow(row).source !== 'SMS' && asRow(row).status === 'PENDING'">
-              <el-button link type="primary" size="small" :loading="approving" @click="onApprove(asRow(row))">
+              <el-button link type="primary" size="small" :loading="approving" :disabled="ro.disabled" :title="ro.tip" @click="onApprove(asRow(row))">
                 核实通过
               </el-button>
-              <el-button link type="danger" size="small" @click="onReject(asRow(row))">驳回</el-button>
+              <el-button link type="danger" size="small" :disabled="ro.disabled" :title="ro.tip" @click="onReject(asRow(row))">驳回</el-button>
             </template>
             <el-button
               v-else-if="asRow(row).source !== 'SMS' && asRow(row).status === 'APPROVED'"
@@ -244,6 +248,8 @@ onMounted(load)
               type="warning"
               size="small"
               :loading="approving"
+              :disabled="ro.disabled"
+              :title="ro.tip"
               @click="onApprove(asRow(row))"
             >重新生成</el-button>
             <span v-else-if="asRow(row).source === 'SMS'" class="cell-sub">用户自助，无需处理</span>

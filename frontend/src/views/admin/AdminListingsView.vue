@@ -27,6 +27,7 @@ import { useUserStore } from '@/stores/user'
 import { thumbOf } from '@/utils/media'
 import FeatureBanner from '@/components/FeatureBanner.vue'
 import { featureLock } from '@/utils/features'
+import { withReadOnly, useReadOnly } from '@/utils/readonly'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -156,13 +157,15 @@ function onReset() {
 }
 
 // ---------------- 功能开关（v5.94）：停用/只读时按钮锁住并说明原因 ----------------
+/** 账号级只读：与功能开关各锁一道，按钮统一置灰 */
+const ro = useReadOnly()
 /** 新建 / 编辑 / 上下架 / 删除资产 */
-const editLock = computed(() => featureLock('ADMIN_LISTING_EDIT'))
+const editLock = computed(() => withReadOnly(featureLock('ADMIN_LISTING_EDIT')))
 /** 成交与释放锁定 */
-const dealLock = computed(() => featureLock('ADMIN_DEAL'))
+const dealLock = computed(() => withReadOnly(featureLock('ADMIN_DEAL')))
 /** 批量操作 */
-const batchLock = computed(() => featureLock('ADMIN_BATCH'))
-/** 审核 / 督促审核 */
+const batchLock = computed(() => withReadOnly(featureLock('ADMIN_BATCH')))
+/** 审核 / 督促审核（「去审核」只是跳转，不随只读置灰，故此处不包 withReadOnly） */
 const reviewLock = computed(() => featureLock('ADMIN_REVIEW'))
 
 // ---------------- 新增 / 编辑（复用统一弹窗） ----------------
@@ -553,7 +556,7 @@ async function onReleaseLock(row: ListingVO) {
           <el-radio-button value="list">资产列表</el-radio-button>
           <el-radio-button value="trash">回收站{{ trashCount ? ` (${trashCount})` : '' }}</el-radio-button>
         </el-radio-group>
-        <el-button v-if="viewMode === 'list'" type="primary" :disabled="editLock.locked" @click="openCreate">
+        <el-button v-if="viewMode === 'list'" type="primary" :disabled="editLock.locked" :title="editLock.shortTip" @click="openCreate">
           {{ editLock.locked ? '新增已暂停' : '+ 新增资产' }}
         </el-button>
       </div>
@@ -574,7 +577,7 @@ async function onReleaseLock(row: ListingVO) {
     </el-alert>
     <!-- 回收站批量操作 -->
     <div v-if="viewMode === 'trash' && trashRows.length" class="trash-actions">
-      <el-button v-if="userStore.isSuperAdmin" type="danger" plain @click="onPurgeAll">
+      <el-button v-if="userStore.isSuperAdmin" type="danger" plain :disabled="ro.disabled" :title="ro.tip" @click="onPurgeAll">
         清空回收站（彻底删除 {{ trashRows.length }} 条）
       </el-button>
       <span class="cell-sub">彻底删除后不可恢复，操作会记入日志</span>
@@ -623,18 +626,17 @@ async function onReleaseLock(row: ListingVO) {
         <span class="batch-info">
           已选 <b>{{ selected.length }}</b> 条
         </span>
-        <el-button size="small" :disabled="!selected.length || batchLock.locked" @click="onBatchStatus('PUBLISHED')">
+        <el-button size="small" :disabled="!selected.length || batchLock.locked" :title="batchLock.shortTip" @click="onBatchStatus('PUBLISHED')">
           批量上架
         </el-button>
-        <el-button size="small" :disabled="!selected.length || batchLock.locked" @click="onBatchStatus('OFFLINE')">
+        <el-button size="small" :disabled="!selected.length || batchLock.locked" :title="batchLock.shortTip" @click="onBatchStatus('OFFLINE')">
           批量下架
         </el-button>
         <el-button
           size="small"
           type="danger"
           plain
-          :disabled="!selected.length || batchLock.locked"
-          @click="onBatchDelete"
+          :disabled="!selected.length || batchLock.locked" :title="batchLock.shortTip" @click="onBatchDelete"
         >批量删除</el-button>
         <span v-if="batchLock.locked" class="feature-tip" style="margin: 0 0 0 8px">{{ batchLock.shortTip }}</span>
       </div>
@@ -648,8 +650,7 @@ async function onReleaseLock(row: ListingVO) {
             'is-selected': isSelected(row.id),
             'is-muted': row.status === 'DEALT',
             'is-previewable': canPreview(row)
-          }"
-          @click="onCardClick($event, row)"
+          }" @click="onCardClick($event, row)"
         >
           <div class="ap-tile__cover">
             <img v-if="row.asset.coverUrl" :src="thumbOf(row.asset.coverUrl)" :alt="row.title" loading="lazy" />
@@ -709,15 +710,14 @@ async function onReleaseLock(row: ListingVO) {
             <div class="ap-tile__stat"><b class="ap-tile__text">{{ rowPrice(row) }}</b><span>价格</span></div>
           </div>
           <div class="ap-tile__foot">
-            <el-button text type="primary" size="small" :disabled="editLock.locked" @click="openEdit(asListing(row))">编辑</el-button>
+            <el-button text type="primary" size="small" :disabled="editLock.locked" :title="editLock.shortTip" @click="openEdit(asListing(row))">编辑</el-button>
 
             <!-- 法拍：只提供场次入口，不进入上架 / 成交链路 -->
             <el-button
               v-if="row.publishType === 'FORECLOSURE'"
               text
               type="primary"
-              size="small"
-              @click="router.push({ path: '/admin/auctions', query: { listing: String(row.id) } })"
+              size="small" @click="router.push({ path: '/admin/auctions', query: { listing: String(row.id) } })"
             >场次与报名</el-button>
 
             <!-- 企业 / 委托资产未通过审核：平台只审核待办或督促催办，不代替发布主体提交 -->
@@ -727,16 +727,15 @@ async function onReleaseLock(row: ListingVO) {
                 text
                 type="warning"
                 size="small"
-                :disabled="reviewLock.locked"
-                @click="goReview"
+                :disabled="reviewLock.locked" @click="goReview"
               >去审核</el-button>
               <el-button
                 v-else
                 text
                 type="warning"
                 size="small"
-                :disabled="reviewLock.locked"
-                @click="onRemindReview(asListing(row))"
+                :disabled="reviewLock.locked || ro.disabled"
+                :title="ro.isReadOnly ? ro.tip : reviewLock.shortTip" @click="onRemindReview(asListing(row))"
               >督促提交</el-button>
             </template>
 
@@ -746,20 +745,20 @@ async function onReleaseLock(row: ListingVO) {
                 text
                 type="success"
                 size="small"
-                :disabled="editLock.locked"
-                @click="onChangeStatus(asListing(row), 'PUBLISHED')"
+                :title="editLock.shortTip"
+                :disabled="editLock.locked" @click="onChangeStatus(asListing(row), 'PUBLISHED')"
               >上架</el-button>
               <template v-if="row.status === 'LOCKED'">
-                <el-button text type="success" size="small" :disabled="dealLock.locked" @click="onConfirmDeal(asListing(row))">确认成交</el-button>
-                <el-button text type="warning" size="small" :disabled="dealLock.locked" @click="onReleaseLock(asListing(row))">释放锁定</el-button>
+                <el-button text type="success" size="small" :disabled="dealLock.locked" :title="dealLock.shortTip" @click="onConfirmDeal(asListing(row))">确认成交</el-button>
+                <el-button text type="warning" size="small" :disabled="dealLock.locked" :title="dealLock.shortTip" @click="onReleaseLock(asListing(row))">释放锁定</el-button>
               </template>
               <template v-else-if="row.status === 'PUBLISHED'">
-                <el-button text type="success" size="small" :disabled="dealLock.locked" @click="onDeal(asListing(row))">标记成交</el-button>
-                <el-button text type="warning" size="small" :disabled="editLock.locked" @click="onChangeStatus(asListing(row), 'OFFLINE')">下架</el-button>
+                <el-button text type="success" size="small" :disabled="dealLock.locked" :title="dealLock.shortTip" @click="onDeal(asListing(row))">标记成交</el-button>
+                <el-button text type="warning" size="small" :disabled="editLock.locked" :title="editLock.shortTip" @click="onChangeStatus(asListing(row), 'OFFLINE')">下架</el-button>
               </template>
             </template>
 
-            <el-button text type="danger" size="small" :disabled="editLock.locked" @click="openDelete(row)">删除</el-button>
+            <el-button text type="danger" size="small" :disabled="editLock.locked" :title="editLock.shortTip" @click="openDelete(row)">删除</el-button>
           </div>
 
         </article>
@@ -786,7 +785,7 @@ async function onReleaseLock(row: ListingVO) {
           共 <b>{{ trashRows.length }}</b> 条 · 保留 {{ TRASH_RETENTION_DAYS }} 天后自动彻底删除
         </span>
         <el-button size="small" @click="load">刷新</el-button>
-        <el-button size="small" type="warning" plain @click="onPurgeExpired">
+        <el-button size="small" type="warning" plain :disabled="ro.disabled" :title="ro.tip" @click="onPurgeExpired">
           清理已超期
         </el-button>
       </div>
@@ -813,13 +812,14 @@ async function onReleaseLock(row: ListingVO) {
             <div>删除原因 {{ row.deleteReason || '未填写' }}</div>
           </div>
           <div class="ap-tile__foot">
-            <el-button text type="success" size="small" @click="onRestore(asListing(row))">恢复</el-button>
+            <el-button text type="success" size="small" :disabled="ro.disabled" :title="ro.tip" @click="onRestore(asListing(row))">恢复</el-button>
             <el-button
               v-if="userStore.isSuperAdmin"
               text
               type="danger"
               size="small"
-              @click="onPurge(asListing(row))"
+              :disabled="ro.disabled"
+              :title="ro.tip" @click="onPurge(asListing(row))"
             >彻底删除</el-button>
           </div>
         </article>
@@ -849,7 +849,7 @@ async function onReleaseLock(row: ListingVO) {
       </el-form>
       <template #footer>
         <el-button @click="batchDeleteVisible = false">取消</el-button>
-        <el-button type="danger" :loading="batchDeleting" @click="confirmBatchDelete">
+        <el-button type="danger" :loading="batchDeleting" :disabled="ro.disabled" @click="confirmBatchDelete">
           移入回收站
         </el-button>
       </template>
@@ -882,8 +882,7 @@ async function onReleaseLock(row: ListingVO) {
                 v-for="p in DELETE_REASONS"
                 :key="p"
                 class="preset"
-                :effect="deleteReason === p ? 'dark' : 'plain'"
-                @click="deleteReason = p"
+                :effect="deleteReason === p ? 'dark' : 'plain'" @click="deleteReason = p"
               >{{ p }}</el-tag>
             </div>
           </el-form-item>
@@ -891,7 +890,7 @@ async function onReleaseLock(row: ListingVO) {
       </template>
       <template #footer>
         <el-button @click="deleteVisible = false">取消</el-button>
-        <el-button type="danger" :loading="deleting" @click="confirmDelete">移入回收站</el-button>
+        <el-button type="danger" :loading="deleting" :disabled="ro.disabled" @click="confirmDelete">移入回收站</el-button>
       </template>
     </el-dialog>
 

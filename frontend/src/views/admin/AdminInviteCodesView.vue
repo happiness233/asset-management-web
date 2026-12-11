@@ -19,8 +19,12 @@ import {
 import { exportToCsv, stampedName } from '@/utils/export'
 import { onMockDataChange } from '@/api'
 import { useUserStore } from '@/stores/user'
+import { useReadOnly } from '@/utils/readonly'
 
 const userStore = useUserStore()
+/** 账号级只读：能看邀请码清单，不能生成/作废/删除 */
+const ro = useReadOnly()
+
 const loading = ref(true)
 const rows = ref<InviteCode[]>([])
 const keyword = ref('')
@@ -219,7 +223,7 @@ onUnmounted(onMockDataChange(load))
       <el-tag v-if="stat.invalid" type="danger" effect="plain">失效 {{ stat.invalid }}</el-tag>
       <div class="head-right ap-head-right">
         <el-button @click="onExport">导出</el-button>
-        <el-button type="primary" @click="openGenerate">+ 生成邀请码</el-button>
+        <el-button type="primary" :disabled="ro.disabled" :title="ro.tip" @click="openGenerate">+ 生成邀请码</el-button>
       </div>
     </div>
 
@@ -288,6 +292,8 @@ onUnmounted(onMockDataChange(load))
               text
               type="danger"
               size="small"
+              :disabled="ro.disabled"
+              :title="ro.tip"
               @click="openVoid(row)"
             >作废</el-button>
             <el-button
@@ -295,6 +301,8 @@ onUnmounted(onMockDataChange(load))
               text
               type="danger"
               size="small"
+              :disabled="ro.disabled"
+              :title="ro.tip"
               @click="onDelete(asCode(row))"
             >删除</el-button>
           </template>
@@ -343,7 +351,7 @@ onUnmounted(onMockDataChange(load))
 
       <template #footer>
         <el-button @click="genVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="generating" @click="confirmGenerate">
+        <el-button type="primary" :loading="generating" :disabled="ro.disabled" @click="confirmGenerate">
           生成
         </el-button>
       </template>
@@ -381,7 +389,7 @@ onUnmounted(onMockDataChange(load))
       </template>
       <template #footer>
         <el-button @click="voidVisible = false">取消</el-button>
-        <el-button type="danger" :loading="voiding" @click="confirmVoid">确认作废</el-button>
+        <el-button type="danger" :loading="voiding" :disabled="ro.disabled" @click="confirmVoid">确认作废</el-button>
       </template>
     </el-dialog>
   </div>

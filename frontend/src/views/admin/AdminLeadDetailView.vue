@@ -26,10 +26,13 @@ import LeadFollowPanel from '@/components/LeadFollowPanel.vue'
 import { useUserStore } from '@/stores/user'
 import { useSensitiveReveal } from '@/composables/useSensitiveReveal'
 import { thumbOf } from '@/utils/media'
+import { useReadOnly } from '@/utils/readonly'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+/** 账号级只读：成交 / 标记无效 / 删除 / 跟进一律置灰 */
+const ro = useReadOnly()
 
 const listingId = computed(() => Number(route.params.listingId))
 const loading = ref(false)
@@ -281,6 +284,8 @@ watch(listingId, load)
               type="success"
               plain
               size="small"
+              :disabled="ro.disabled"
+              :title="ro.tip"
               @click="onDealAsset"
             >标记资产成交</el-button>
             <el-tag v-else type="info" size="small">资产已成交</el-tag>
@@ -372,8 +377,9 @@ watch(listingId, load)
                   size="small"
                   class="ld-reveal"
                   :disabled="revealLock.locked"
+                  :title="revealLock.shortTip"
                   @click="revealPhone(asLead(row))"
-                >{{ revealLock.locked ? '已停用' : '查看完整' }}</el-button>
+                >{{ revealLock.locked ? (ro.isReadOnly ? '只读不可见' : '已停用') : '查看完整' }}</el-button>
               </div>
             </template>
           </el-table-column>
@@ -411,18 +417,22 @@ watch(listingId, load)
 
           <el-table-column label="操作" width="212" fixed="right">
             <template #default="{ row }">
-              <el-button text type="primary" size="small" @click="openFollow(asLead(row))">跟进</el-button>
+              <el-button text type="primary" size="small" :disabled="ro.disabled" :title="ro.tip" @click="openFollow(asLead(row))">跟进</el-button>
               <el-button
                 v-if="!isDealt && ['NEW', 'FOLLOWING', 'VALID'].includes(row.status)"
                 text
                 type="success"
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="onDealByLead(asLead(row))"
               >成交</el-button>
               <el-button
                 v-if="!['INVALID', 'DEAL', 'CLOSED', 'CANCELLED'].includes(row.status)"
                 text
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="markInvalid(asLead(row))"
               >无效</el-button>
               <el-button
@@ -430,6 +440,8 @@ watch(listingId, load)
                 text
                 type="danger"
                 size="small"
+                :disabled="ro.disabled"
+                :title="ro.tip"
                 @click="onDeleteLead(asLead(row))"
               >删除</el-button>
               <span v-else class="ld-locktip" title="成交记录是成交凭证，需保留可追溯">成交凭证</span>

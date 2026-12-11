@@ -17,8 +17,11 @@ import {
   type LogPurgePreview, type OperationLog, type OperationType
 } from '@/api'
 import { useUserStore } from '@/stores/user'
+import { useReadOnly } from '@/utils/readonly'
 
 const userStore = useUserStore()
+/** 账号级只读：能看日志，不能清理（服务端也仅允许 SYSTEM） */
+const ro = useReadOnly()
 
 const loading = ref(true)
 const rows = ref<OperationLog[]>([])
@@ -336,7 +339,7 @@ load()
           content="按时间截止点清理旧日志；清理动作本身会留下一条不可删除的记录"
           placement="bottom"
         >
-          <el-button type="danger" plain @click="openPurge">清理日志</el-button>
+          <el-button type="danger" plain :disabled="ro.disabled" :title="ro.tip" @click="openPurge">清理日志</el-button>
         </el-tooltip>
       </div>
     </div>
@@ -492,7 +495,7 @@ load()
         <el-button
           type="danger"
           :loading="purging"
-          :disabled="!purgePreview || purgePreview.matched <= 0"
+          :disabled="!purgePreview || purgePreview.matched <= 0 || ro.disabled"
           @click="onPurge"
         >
           确认清理

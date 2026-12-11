@@ -433,6 +433,13 @@ function onLogout() {
           <el-tag v-else size="small" type="info" effect="plain">
             数据范围：{{ currentDataScopeText() }}
           </el-tag>
+          <el-tooltip
+            v-if="userStore.isReadOnly"
+            content="只读账号：可浏览各模块，但不能修改数据、不能查看敏感信息"
+            placement="bottom"
+          >
+            <el-tag size="small" type="warning" effect="dark">只读模式</el-tag>
+          </el-tooltip>
           <el-dropdown>
             <span class="user">
               <el-icon><UserFilled /></el-icon>
