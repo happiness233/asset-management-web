@@ -99,7 +99,7 @@ frontend/
 ## 五、当前进度
 
 - ✅ **S1**：工程脚手架、请求封装、路由与守卫、前后台两套布局
-- ✅ **S7~S9**：全部页面已直连真实后端接口（无 mock 双模式）
+- ✅ **S7~S9**：全部页面已直连真实后端接口
 
 > 注册流程有自动化端到端测试：`node ../scripts/test-register.mjs`（使用 Chrome CDP，零第三方依赖）。
 > 演示辅助页 `/__demo-login.html?to=/admin/dashboard` 可预置登录态，接入后端后可删除。
