@@ -18,6 +18,11 @@ import { ADMIN_PASS } from './e2e-admin.mjs'
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 // 默认测 dev server；要验生产包就 `BASE_URL=http://127.0.0.1:4173 node ...`（先 npm run preview）
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:5173'
+const MYSQL = 'mysql -uroot --default-character-set=utf8mb4 asset_platform -N -B -e'
+/** 读写库：仅用于「补足日志页分页数据」这类测试前置，跑完清理 */
+function sql(text) {
+  return execSync(`${MYSQL} ${JSON.stringify(text.replace(/\s+/g, ' ').trim())}`, { encoding: 'utf8' }).trim()
+}
 
 const checks = []
 function check(name, ok, extra = '') {
@@ -129,6 +134,16 @@ async function main() {
     console.log('\n【3】v-loading 指令（按需注册后最容易漏的一项）')
     // 组件与指令是按 SFC 局部引入的，不挂在全局注册表上，只能按行为验证：
     // 先正常进页面，再把网络调慢，然后触发一次翻页——loading 会持续到接口返回。
+    // 日志页分页依赖「日志多于一页」；test-log-purge 会把旧日志清空（只剩个位数），
+    // 这时分页器不出现、loading 断言必然失败 —— **必须在打开页面前**补足探针行，跑完再删。
+    try {
+      const cnt = Number(sql('SELECT COUNT(*) FROM sys_operation_log'))
+      if (cnt < 25) {
+        sql(`INSERT INTO sys_operation_log (user_id,username,operator_role,module,operation_type,target_type,target_name,domain,operation,method,request_uri,created_at)
+          SELECT 1,'admin','SYSTEM','系统运维','VIEW_MATERIAL','账号',CONCAT('分页探针-',ROW_NUMBER() OVER ()),'ADMIN','分页探针','GET','/probe',NOW()
+          FROM information_schema.columns LIMIT 30`)
+      }
+    } catch { /* 补数据失败时退化为原行为 */ }
     await s.run(`location.href = '/admin/logs'`, sid)
     await sleep(2600)
     await s.send('Network.enable', {}, sid)
@@ -213,6 +228,7 @@ async function main() {
   } finally {
     s.close()
   }
+  try { sql("DELETE FROM sys_operation_log WHERE target_name LIKE '分页探针-%'") } catch { /* 清理失败不影响结果 */ }
   const failed = checks.filter((c) => !c.ok).length
   console.log(`\n结果：${checks.length - failed}/${checks.length} 通过`)
   if (failed) process.exitCode = 1

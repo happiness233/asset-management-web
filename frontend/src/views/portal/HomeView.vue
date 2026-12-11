@@ -117,12 +117,12 @@ function goHall(to: string) {
 
 /**
  * 练习项目声明：每个浏览器会话首次进入首页时弹出一次。
- * 目的：明确「非商业、虚构数据」，并只给出超级管理员演示账号（系统管理员账号不对外提供）。
+ * 目的：明确「非商业、虚构数据」，并只给出**只读**演示账号（系统管理员账号不对外提供）。
  * 用 sessionStorage 记录已确认：同一标签页内切换路由不再打扰，新开标签页会重新提示。
  */
 const NOTICE_ACK_KEY = 'asset-practice-notice-ack'
 const noticeVisible = ref(false)
-const demoAccount = { username: 'demo_super', password: 'Demo@123456' }
+const demoAccount = { username: 'demo_viewer', password: 'Demo@123456' }
 
 function ackNotice() {
   noticeVisible.value = false
@@ -285,11 +285,12 @@ onMounted(() => {
       </ul>
 
       <div class="notice-account">
-        <div class="na-title">后台演示账号 · 超级管理员</div>
+        <div class="na-title">后台演示账号 · 只读</div>
         <div class="na-row"><span>账号</span><code>{{ demoAccount.username }}</code></div>
         <div class="na-row"><span>密码</span><code>{{ demoAccount.password }}</code></div>
         <p class="na-tip">
-          仅提供超级管理员账号用于体验后台；<strong>系统管理员账号不对外提供</strong>。
+          只读账号可<strong>浏览后台各模块</strong>（审核 / 资产 / 线索 / 客服），
+          <strong>不能修改任何数据</strong>；系统管理员账号不对外提供。
           个人与企业账号可在「注册」页自助创建。
         </p>
       </div>

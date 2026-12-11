@@ -1,8 +1,8 @@
 -- ===================================================================
 --  ⚠️ 仅用于演示 / 自动化测试环境，禁止在生产或正式库执行
 --
---  本文件会写入演示账号（demo_super / demo / qiye / demo2…）、示例资产、线索、消息等。
---  当前本地库已按正式录入口径清空，只保留系统管理员账号（密码不在此公开）与演示超管；
+--  本文件会写入演示账号（demo_viewer / demo / qiye / demo2…）、示例资产、线索、消息等。
+--  当前本地库已按正式录入口径清空，只保留系统管理员账号（密码不在此公开）与演示只读账号；
 --  执行本文件会把演示数据重新灌回库中。
 --
 --  正式环境只需要 schema.sql（建表）+ 国标全量行政区划导入（06 文档 R4），
@@ -13,7 +13,7 @@
 --  资产处置平台 · 初始化数据脚本（演示用）
 --  执行时机：schema.sql 之后执行
 --  幂等性：全部使用 INSERT IGNORE + 显式主键，重复执行不会报错、不会覆盖已有数据
---  默认账号：demo_super / Demo@123456（超级管理员演示）
+--  默认账号：demo_viewer / Demo@123456（演示只读账号：可浏览后台，不能修改数据）
 --            demo / user123（个人用户）  企业见下方 qiye*
 --            系统管理员（admin）的初始密码不在此公开
 --            ⚠️ 首次登录后请立即修改密码
@@ -91,7 +91,7 @@ INSERT IGNORE INTO `sys_dict_item` (`dict_type`, `item_code`, `item_label`, `sor
 
 -- -------------------------------------------------------------------
 -- 5. 默认账号（覆盖各角色与认证状态，便于演示）
---    demo_super / Demo@123456  超级管理员（对外演示账号，见文件末尾单独 INSERT）
+--    demo_viewer / Demo@123456  只读演示账号（可浏览后台，不能修改数据；见文件末尾单独 INSERT）
 --    demo   / user123   个人用户（已实名）
 --    demo2  / user123   个人用户（未实名，演示认证中心）
 --    qiye   / qiye123   企业用户（已认证 + 经办人已实名）
@@ -103,7 +103,7 @@ INSERT IGNORE INTO `sys_dict_item` (`dict_type`, `item_code`, `item_label`, `sor
 INSERT IGNORE INTO `sys_user`
 (`id`, `username`, `password`, `nickname`, `real_name`, `phone`, `role`, `user_type`,
  `enterprise_status`, `identity_status`, `id_card`, `credit_code`, `invite_code`, `status`) VALUES
-    (1, 'admin', '$2a$10$gwic9IQKY/yQA6GLyidnEO6DkcFGkU1EIzSLUrpj6e/3QlwMcLFl.', '超级管理员', '系统管理员', '13800000000',
+    (1, 'admin', '$2a$10$Sil8B7.1JbdJcBLpB.hXqumRnbj.qFi2rkmHkGlAkbjzmS.CGi7j6', '超级管理员', '系统管理员', '13800000000',
      'ADMIN', 'PERSONAL', 'NONE', 'APPROVED', '330100199001011234', NULL, NULL, 1),
     (2, 'demo',  '$2a$10$xk7Zlm/6pCS/1BMBZA1c..AUpfHwb5SbTlH/HCTanC65Ty.7D2WcC', '演示用户',   '张演示',     '13900000000',
      'USER',  'PERSONAL', 'NONE', 'APPROVED', '330106199203051234', NULL, NULL, 1),
@@ -116,12 +116,16 @@ INSERT IGNORE INTO `sys_user`
     (6, 'qiye3', '$2a$10$xk7Zlm/6pCS/1BMBZA1c..AUpfHwb5SbTlH/HCTanC65Ty.7D2WcC', '某商业运营有限公司', NULL,    '13300000002',
      'ENTERPRISE', 'ENTERPRISE', 'APPROVED', 'NONE',     NULL, '91330100MA2KLM321N', 'LEGACY-V03', 1);
 
--- 演示超管：首页「项目性质说明」弹窗给出的账号，用于体验后台业务模块。
--- 系统管理员（SYSTEM）账号不对外提供；此处只种一个 SUPER 演示账号。
+-- 演示只读账号：首页「项目性质说明」弹窗给出的账号，用于**浏览**后台各模块。
+-- read_only=1 → 所有写接口 403（AdminPermissionInterceptor），只能看不能改；
+-- 权限只给审核 / 资产 / 线索 / 客服四个模块，**不含**管理员治理与功能开关。
+-- 系统管理员（SYSTEM）账号不对外提供。
 INSERT IGNORE INTO `sys_user`
-(`username`, `password`, `nickname`, `role`, `user_type`, `admin_role`, `permissions_json`, `status`, `mfa_enabled`)
-VALUES ('demo_super', '$2a$10$MDa0/z5sxYfdRhUOiTpGOuKCvW2.NdLkuoov62OYvocdQhclnGbLa',
-        '演示超管', 'ADMIN', 'PERSONAL', 'SUPER', NULL, 1, 0);
+(`username`, `password`, `nickname`, `role`, `user_type`, `admin_role`,
+ `permissions_json`, `status`, `mfa_enabled`, `read_only`)
+VALUES ('demo_viewer', '$2a$10$.JPodBrWcOfTe5e2JHsN0O80oJUcEUuPXsngv5vZ/70QZw.hXOeoa',
+        '演示只读账号', 'ADMIN', 'PERSONAL', 'ADMIN',
+        '["REVIEW","ASSET","LEAD","SERVICE"]', 1, 0, 1);
 
 -- -------------------------------------------------------------------
 -- 5.1 个人实名认证记录（与上方 identity_status 对应）
