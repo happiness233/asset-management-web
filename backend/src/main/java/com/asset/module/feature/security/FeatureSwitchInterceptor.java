@@ -58,6 +58,13 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
         // 企业账号在这里换成企业码，两边的开关互不影响。
         code = FeatureCatalog.forRole(code, principal == null ? null : principal.userType());
 
+        // 只读账号不能查看敏感信息（证件明文 / 完整手机号）。
+        // 必须放在 blocks 之前：即使 ADMIN_REVEAL 是「启用」，只读账号也不该看到真实证件；
+        // 否则演示账号能直接点开明文，靠运维记得关开关太不可靠。
+        if (principal != null && principal.readOnly() && FeatureCatalog.SENSITIVE_READ.contains(code)) {
+            return rejectReadOnly(response);
+        }
+
         if (!features.blocks(code, method)) return true;
 
         // 系统管理员可以查看，但不能借查看之名改数据
@@ -65,6 +72,19 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
             return true;
         }
         return reject(response, code);
+    }
+
+    /**
+     * 只读账号访问敏感读：返回 403 而不是功能停用的 423。
+     * 语义上要区分清楚——功能是开着的，是**这个账号**没有查看明文的资格。
+     */
+    private boolean rejectReadOnly(HttpServletResponse response) throws Exception {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write(
+                "{\"code\":40300,\"message\":\"当前账号为只读权限，不能查看敏感信息\",\"data\":null}");
+        return false;
     }
 
     private boolean reject(HttpServletResponse response, String code) throws Exception {
