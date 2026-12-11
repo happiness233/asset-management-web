@@ -230,7 +230,11 @@ const TYPE_META: Record<OperationType, { label: string; type: string }> = {
   MFA_TRUST_REVOKE: { label: '撤销信任设备', type: 'info' },
   PASSWORD_RESET_APPROVE: { label: '核实密码找回', type: 'warning' },
   PASSWORD_RESET_REJECT: { label: '驳回密码找回', type: 'danger' },
-  PASSWORD_RESET_DONE: { label: '完成密码重置', type: 'success' }
+  PASSWORD_RESET_DONE: { label: '完成密码重置', type: 'success' },
+  // ---- v5.107：只读账号越权尝试（结果列为"失败"，动作细节在操作内容里）----
+  CHANGE_ASSET_STATUS: { label: '变更资产状态', type: 'warning' },
+  APPROVAL_CANCEL: { label: '撤回复核', type: 'info' },
+  DENIED_WRITE: { label: '越权操作尝试', type: 'danger' }
 }
 
 /**
@@ -257,6 +261,7 @@ const TARGET_META: Record<string, { label: string; type: string }> = {
   行政区划: { label: '行政区划', type: 'info' },
   定时任务: { label: '定时任务', type: 'info' },
   审核材料: { label: '审核材料', type: 'warning' },
+  功能开关: { label: '功能开关', type: 'warning' },
   系统: { label: '系统', type: 'info' },
   工单: { label: '工单', type: 'primary' }
 }

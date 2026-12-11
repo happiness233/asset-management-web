@@ -53,7 +53,9 @@ public class AdminSessionController {
 
     @Operation(summary = "主动登出当前会话")
     @PostMapping("/logout")
-    @RequirePermission(value = AdminPermission.ADMIN, action = "退出登录")
+    // 只读账号也必须能正常退出；登出只销毁自己的会话，不属于"写业务数据"。
+    // 这里不挂 @RequirePermission：/system、运营、只读账号都可能有不同的权限点，
+    // 但 `/api/admin/**` 已按 ADMIN 角色鉴权，再要求 ADMIN 治理权限会误伤只读演示账号。
     public R<Void> logout(HttpServletRequest request) {
         service.logout(tokenOf(request));
         return R.ok();

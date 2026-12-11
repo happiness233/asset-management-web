@@ -53,7 +53,7 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
         if (principal != null && principal.readOnly() && isSensitiveMaterialGet(method, path)) {
             String reason = "当前账号为只读权限，不能查看审核材料";
             deniedAudit.deny(principal, request, "VIEW_MATERIAL", "材料查看", "查看证件照 / 权属证明", reason);
-            return rejectReadOnly(response);
+            return rejectReadOnly(response, reason);
         }
 
         String code = null;
@@ -76,7 +76,7 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
         if (principal != null && principal.readOnly() && FeatureCatalog.SENSITIVE_READ.contains(code)) {
             String reason = "当前账号为只读权限，不能查看敏感信息";
             deniedAudit.deny(principal, request, "REVEAL", "敏感信息", "查看证件明文 / 完整手机号", reason);
-            return rejectReadOnly(response);
+            return rejectReadOnly(response, reason);
         }
 
         if (!features.blocks(code, method)) return true;
@@ -92,12 +92,12 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
      * 只读账号访问敏感读：返回 403 而不是功能停用的 423。
      * 语义上要区分清楚——功能是开着的，是**这个账号**没有查看明文的资格。
      */
-    private boolean rejectReadOnly(HttpServletResponse response) throws Exception {
+    private boolean rejectReadOnly(HttpServletResponse response, String reason) throws Exception {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write(
-                "{\"code\":40300,\"message\":\"当前账号为只读权限，不能查看敏感信息\",\"data\":null}");
+                "{\"code\":40300,\"message\":\"" + escape(reason) + "\",\"data\":null}");
         return false;
     }
 

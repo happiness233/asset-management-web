@@ -695,6 +695,8 @@ export type OperationType =
   | 'FEATURE_TOGGLE'
   | 'MFA_TRUST_DEVICE' | 'MFA_TRUST_REVOKE'
   | 'PASSWORD_RESET_APPROVE' | 'PASSWORD_RESET_REJECT' | 'PASSWORD_RESET_DONE'
+  // ---- v5.107：只读越权尝试的精确类型；未登记动作统一落到 DENIED_WRITE ----
+  | 'CHANGE_ASSET_STATUS' | 'APPROVAL_CANCEL' | 'DENIED_WRITE'
 
 export type OperationDomain = 'ADMIN' | 'USER'
 

@@ -61,16 +61,25 @@ public class DeniedAuditLogger {
             String path = request == null ? "" : request.getRequestURI();
             String target = targetOverride != null && !targetOverride.isBlank()
                     ? targetOverride : (method + " " + path).trim();
+            // 敏感读的调用方已经给了精确类型（REVEAL / VIEW_MATERIAL）；
+            // 写操作拿到的是权限码（ASSET / USER / ADMIN），必须按 action 翻成真实动作类型，
+            // 否则日志页只会显示原始大写串、筛选器也选不到。
+            String type = AuditActions.contains(operationType)
+                    ? operationType : AuditActions.typeOfAction(action);
+            String targetType = AuditActions.contains(operationType)
+                    ? ("VIEW_MATERIAL".equals(type) || "REVEAL".equals(type) ? "审核材料" : "账号")
+                    : AuditActions.targetTypeOfAction(action);
             String detail = "只读账号尝试" + action + "，被服务端拒绝：" + reason;
             jdbcTemplate.update(
                     "INSERT INTO sys_operation_log (user_id, username, operator_role, module,"
                             + " operation_type, target_type, target_name, domain, operation, params,"
                             + " ip, user_agent, success, before_value, after_value, error_msg, created_at)"
-                            + " VALUES (?, ?, ?, ?, ?, '接口', ?, 'ADMIN', ?, ?, ?, ?, 0, ?, ?, ?, ?)",
+                            + " VALUES (?, ?, ?, ?, ?, ?, ?, 'ADMIN', ?, ?, ?, ?, 0, ?, ?, ?, ?)",
                     actor.accountId(), actor.username(), actor.adminRole(), module,
-                    operationType, target, "尝试" + action, detail,
+                    type, targetType, target, "尝试" + action, detail,
                     actor.ip(), actor.userAgent(),
-                    "未执行", "未执行（只读权限拒绝）", reason, LocalDateTime.now());
+                    "未执行（只读账号，保持原状）", "未执行（只读权限拒绝，数据未变更）", reason,
+                    LocalDateTime.now());
         } catch (Exception e) {
             log.warn("写只读拒绝审计失败（不影响拦截）：{} - {}", action, e.toString());
         }

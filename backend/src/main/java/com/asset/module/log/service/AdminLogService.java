@@ -2,6 +2,7 @@ package com.asset.module.log.service;
 
 import com.asset.common.exception.BusinessException;
 import com.asset.module.admin.service.AdminOperationLogger;
+import com.asset.module.admin.service.AuditActions;
 import com.asset.module.log.dto.OperationLogVO;
 import com.asset.security.AdminPrincipal;
 import org.springframework.beans.factory.annotation.Value;
@@ -211,7 +212,7 @@ public class AdminLogService {
         StringBuilder csv = new StringBuilder();
         // BOM：Excel 直接双击打开时按 UTF-8 识别，否则中文全变乱码
         csv.append('\uFEFF');
-        csv.append("时间,日志域,操作类型,操作人,层级,对象类型,对象名称,详情,IP,结果\n");
+        csv.append("时间,日志域,操作类型,操作人,层级,对象类型,对象名称,详情,操作前,操作后,结果,失败原因,IP,UA\n");
         for (OperationLogVO r : rows) {
             csv.append(cell(r.createdAt())).append(',')
                     .append(cell("USER".equals(r.domain()) ? "前台" : "后台")).append(',')
@@ -221,8 +222,12 @@ public class AdminLogService {
                     .append(cell(r.targetType())).append(',')
                     .append(cell(r.targetName())).append(',')
                     .append(cell(r.detail())).append(',')
+                    .append(cell(r.before())).append(',')
+                    .append(cell(r.after())).append(',')
+                    .append(cell(r.success() ? "成功" : "失败")).append(',')
+                    .append(cell(r.errorMsg())).append(',')
                     .append(cell(r.ip())).append(',')
-                    .append("成功\n");
+                    .append(cell(r.ua())).append('\n');
         }
         String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"));
         String name = "操作日志-" + ("USER".equals(domain) ? "前台" : "后台") + "-" + stamp + ".csv";
@@ -327,12 +332,22 @@ public class AdminLogService {
     private OperationLogVO mapRow(java.sql.ResultSet rs, int index) throws java.sql.SQLException {
         String type = rs.getString("operation_type");
         if (type == null || type.isBlank()) type = rs.getString("operation");
+        String successText = rs.getString("success");
+        // TINYINT(1) 在 JDBC 里可能返回 "0"/"1"，也可能已经是 Boolean
+        boolean success = !"0".equals(successText) && !"false".equalsIgnoreCase(successText);
         // 「操作内容」= 人话动作 + 结构化参数。
         // 以前 params 非空就只显示 params，于是页面上出现一堆 `mfa=verified` / `count=8`
         // 这种只有程序看得懂的碎片，而"到底做了什么"那句话被丢掉了。
         String operationText = rs.getString("operation");
         String params = rs.getString("params");
         String rawType = rs.getString("operation_type");
+        // v5.106 早期的失败日志把「权限码」写进 type（ASSET / USER / ADMIN），
+        // 日志页只能显示大写串。这里按 operation 里的真实动作归一化，不动库里的历史数据。
+        String deniedAction = (!success && operationText != null && operationText.startsWith("尝试"))
+                ? operationText.substring(2) : null;
+        if (deniedAction != null) {
+            type = AuditActions.typeOfAction(deniedAction);
+        }
         // Entry 缺省会把 operation 填成类型码，这种"人话"其实是重复的类型名，不能再拼一次
         boolean operationIsTypeCode = operationText != null && operationText.equals(rawType);
         String detail;
@@ -347,7 +362,11 @@ public class AdminLogService {
         String domain = rs.getString("domain");
 
         String targetType = rs.getString("target_type");
-        if (targetType == null || targetType.isBlank()) {
+        if (deniedAction != null) {
+            // 失败日志的对象类型一律按真实动作重算：早期版本把敏感读写成「账号」，
+            // 把写操作写成「接口」，都不利于审计阅读。
+            targetType = AuditActions.targetTypeOfAction(deniedAction);
+        } else if (targetType == null || targetType.isBlank()) {
             targetType = TYPE_TARGET.getOrDefault(type, "");
         }
         String targetName = rs.getString("target_name");
@@ -381,7 +400,7 @@ public class AdminLogService {
                 rs.getString("user_agent"),
                 before,
                 after,
-                !"0".equals(rs.getString("success")),
+                success,
                 rs.getString("error_msg"),
                 true,
                 created == null ? "" : created.toLocalDateTime().format(FMT));
