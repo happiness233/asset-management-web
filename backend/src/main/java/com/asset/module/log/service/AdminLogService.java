@@ -288,7 +288,8 @@ public class AdminLogService {
 
     private String selectColumns() {
         return "SELECT id, domain, operation_type, operation, target_type, target_name,"
-                + " params, username, operator_role, ip, user_agent, before_value, after_value, created_at"
+                + " params, username, operator_role, ip, user_agent, before_value, after_value,"
+                + " success, error_msg, created_at"
                 + " FROM sys_operation_log";
     }
 
@@ -380,6 +381,8 @@ public class AdminLogService {
                 rs.getString("user_agent"),
                 before,
                 after,
+                !"0".equals(rs.getString("success")),
+                rs.getString("error_msg"),
                 true,
                 created == null ? "" : created.toLocalDateTime().format(FMT));
     }

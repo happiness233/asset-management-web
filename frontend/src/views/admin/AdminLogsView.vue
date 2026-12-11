@@ -382,6 +382,13 @@ load()
             <el-tag :type="metaOf(row).type as never" size="small">{{ metaOf(row).label }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="结果" width="92" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.success === false" type="danger" size="small" effect="dark"
+                    :title="row.errorMsg || '操作被拒绝'">失败</el-tag>
+            <el-tag v-else type="success" size="small" effect="plain">成功</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="对象类型" width="110" align="center">
           <template #default="{ row }">
             <el-tag :type="targetMeta(row).type as never" size="small" effect="plain">

@@ -1,5 +1,6 @@
 package com.asset.security;
 
+import com.asset.module.admin.service.DeniedAuditLogger;
 import com.asset.module.feature.security.FeatureSwitchInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -20,14 +21,17 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class SecurityWebMvcConfig implements WebMvcConfigurer {
 
     private final FeatureSwitchInterceptor featureSwitchInterceptor;
+    private final DeniedAuditLogger deniedAudit;
 
-    public SecurityWebMvcConfig(FeatureSwitchInterceptor featureSwitchInterceptor) {
+    public SecurityWebMvcConfig(FeatureSwitchInterceptor featureSwitchInterceptor,
+                                DeniedAuditLogger deniedAudit) {
         this.featureSwitchInterceptor = featureSwitchInterceptor;
+        this.deniedAudit = deniedAudit;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new AdminPermissionInterceptor())
+        registry.addInterceptor(new AdminPermissionInterceptor(deniedAudit))
                 .addPathPatterns("/api/admin/**")
                 .order(0);
         registry.addInterceptor(featureSwitchInterceptor)

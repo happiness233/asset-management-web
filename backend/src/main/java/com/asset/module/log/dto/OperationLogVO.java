@@ -22,6 +22,10 @@ public record OperationLogVO(
         String ua,
         String before,
         String after,
+        /** 是否成功；只读账号被拒的尝试为 false（success=0） */
+        boolean success,
+        /** 失败原因（越权尝试时写拒绝文案） */
+        String errorMsg,
         boolean immutable,
         String createdAt
 ) {

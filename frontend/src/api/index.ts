@@ -716,6 +716,10 @@ export interface OperationLog {
   /** 操作前后值（敏感变更必须有 diff，便于回滚与举证） */
   before?: string
   after?: string
+  /** 是否成功；只读账号越权尝试被拒为 false */
+  success?: boolean
+  /** 失败原因（越权尝试时写拒绝文案） */
+  errorMsg?: string
   /** 日志只读、不可删除；保留字段便于后端强制约束 */
   immutable?: boolean
   createdAt: string

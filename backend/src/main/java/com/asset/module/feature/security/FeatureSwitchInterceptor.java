@@ -1,5 +1,6 @@
 package com.asset.module.feature.security;
 
+import com.asset.module.admin.service.DeniedAuditLogger;
 import com.asset.module.feature.service.FeatureCatalog;
 import com.asset.module.feature.service.FeatureSwitchService;
 import com.asset.security.AdminPrincipal;
@@ -30,10 +31,12 @@ import java.time.LocalDate;
 public class FeatureSwitchInterceptor implements HandlerInterceptor {
 
     private final FeatureSwitchService features;
+    private final DeniedAuditLogger deniedAudit;
     private final AntPathMatcher matcher = new AntPathMatcher();
 
-    public FeatureSwitchInterceptor(FeatureSwitchService features) {
+    public FeatureSwitchInterceptor(FeatureSwitchService features, DeniedAuditLogger deniedAudit) {
         this.features = features;
+        this.deniedAudit = deniedAudit;
     }
 
     @Override
@@ -62,6 +65,8 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
         // 必须放在 blocks 之前：即使 ADMIN_REVEAL 是「启用」，只读账号也不该看到真实证件；
         // 否则演示账号能直接点开明文，靠运维记得关开关太不可靠。
         if (principal != null && principal.readOnly() && FeatureCatalog.SENSITIVE_READ.contains(code)) {
+            String reason = "当前账号为只读权限，不能查看敏感信息";
+            deniedAudit.deny(principal, request, "REVEAL", "敏感信息", "查看证件明文 / 完整手机号", reason);
             return rejectReadOnly(response);
         }
 

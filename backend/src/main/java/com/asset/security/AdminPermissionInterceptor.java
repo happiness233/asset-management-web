@@ -1,5 +1,6 @@
 package com.asset.security;
 
+import com.asset.module.admin.service.DeniedAuditLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.method.HandlerMethod;
@@ -28,6 +29,12 @@ import java.nio.charset.StandardCharsets;
  * 并在 finally 中 {@code AuthContext.clear()}。
  */
 public class AdminPermissionInterceptor implements HandlerInterceptor {
+
+    private final DeniedAuditLogger deniedAudit;
+
+    public AdminPermissionInterceptor(DeniedAuditLogger deniedAudit) {
+        this.deniedAudit = deniedAudit;
+    }
 
     /** 治理模式下的合法模块：账号治理（用户 / 企业 / 管理员）+ 邀请码 + 审计 + 功能开关 */
     private static final String GOVERNANCE_PERMISSIONS = "ADMIN,LOG,INVITE,USER,ENTERPRISE,FEATURE";
@@ -71,7 +78,9 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
                     "当前账号未开通「" + need.label() + "」权限，无法" + action);
         }
         if (required.write() && principal.readOnly()) {
-            return reject(response, 403, "当前账号为只读权限，不能执行该操作");
+            String reason = "当前账号为只读权限，不能执行该操作";
+            deniedAudit.deny(principal, request, required.value().name(), need.label(), action, reason);
+            return reject(response, 403, reason);
         }
         return true;
     }
