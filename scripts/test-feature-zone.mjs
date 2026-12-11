@@ -16,6 +16,7 @@
 /**
  * 验证：资产专区（父）+ 资产大厅/出售/招商（子）的开关语义
  */
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { execSync } from 'node:child_process'
 
 const BASE = 'http://127.0.0.1:8081'
@@ -35,7 +36,7 @@ async function api(path, token, { method = 'GET', body } = {}) {
   return { status: r.status, json: j, text: t }
 }
 
-const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: 'admin' } })
+const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: ADMIN_PASS } })
 const token = login.json.data.token
 
 // 从确定的"全部启用"开始：直改库不会清服务端 5 秒缓存，

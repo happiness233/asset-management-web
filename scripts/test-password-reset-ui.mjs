@@ -16,6 +16,7 @@
 //  ⑦ 用编号 + 手机后四位 + 重置码设置新密码 → 新密码可登录
 //  跑完删除临时用户与申请记录。
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { writeFileSync } from 'node:fs'
@@ -161,14 +162,14 @@ const statusBlock = await run(`(() => {
 check('查询显示「待核实」', statusBlock.includes('待核实'), statusBlock.slice(0, 80))
 
 console.log('\n【5】后台页面：列表与重置码')
-const admin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: 'admin' } })
+const admin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: ADMIN_PASS } })
 check('管理员接口登录成功', admin.json?.code === 0, `status=${admin.status}`)
 await run(`location.href='/login'`)
 await sleep(2200)
 await run(`(async()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
  const i=document.querySelectorAll('.login-box input');
  set.call(i[0],'admin');i[0].dispatchEvent(new Event('input',{bubbles:true}));
- set.call(i[1],'admin');i[1].dispatchEvent(new Event('input',{bubbles:true}));
+ set.call(i[1], ${JSON.stringify(ADMIN_PASS)});i[1].dispatchEvent(new Event('input',{bubbles:true}));
  await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();
  for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return 1}return 0})()`)
 await sleep(1400)

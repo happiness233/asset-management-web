@@ -9,6 +9,7 @@
 //  ⑤ 解绑口令会连带作废全部信任设备（否则解绑等于没解）
 //  跑完清理信任设备、恢复绑定前的状态。
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import crypto from 'node:crypto'
 import { execSync } from 'node:child_process'
 
@@ -76,7 +77,7 @@ function cleanup() {
 async function main() {
   cleanup()
   console.log('\n【1】准备：绑定口令 + 开启信任设备（30 天）')
-  const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: 'admin' } })
+  const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: ADMIN_PASS } })
   const token = login.json.data.token
   const secret = (await api('/api/admin/me/mfa/secret', token, { method: 'POST' })).json.data.secret
   const bound = await api('/api/admin/me/mfa/bind', token, { method: 'POST', body: { code: totp(secret) } })
@@ -135,7 +136,7 @@ async function main() {
   const aId = sql("SELECT id FROM sys_user WHERE username='trU_a'")
   const bId = sql("SELECT id FROM sys_user WHERE username='trU_b'")
 
-  const loginA = await api('/api/auth/login', '', { method: 'POST', body: { username: 'trU_a', password: 'admin' } })
+  const loginA = await api('/api/auth/login', '', { method: 'POST', body: { username: 'trU_a', password: ADMIN_PASS } })
   const tokenA = loginA.json?.data?.token
   const secretA = (await api('/api/admin/me/mfa/secret', tokenA, { method: 'POST' })).json.data.secret
   await api('/api/admin/me/mfa/bind', tokenA, { method: 'POST', body: { code: totp(secretA) } })

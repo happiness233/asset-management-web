@@ -8,6 +8,7 @@
 //  ④ 门户右下角有客服图标，点击展开面板（REST，不依赖 WebSocket）
 //  ⑤ 后台菜单出现「客服工作台」（SERVICE 权限）
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -138,7 +139,7 @@ async function browserCheck() {
       await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();
       for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return location.pathname}return 'stuck'})()`
 
-    await run(doLogin(USER, 'admin'))
+    await run(doLogin(USER, ADMIN_PASS))
     await sleep(1200)
     await run(`location.href='/'`)
     await sleep(2600)
@@ -172,7 +173,7 @@ async function browserCheck() {
     // 管理员：菜单与工作台
     await run(`(async()=>{sessionStorage.clear();location.href='/login'})()`)
     await sleep(2200)
-    await run(doLogin('admin', 'admin'))
+    await run(doLogin('admin', ADMIN_PASS))
     await sleep(1200)
     // SYSTEM 默认治理模式，业务菜单隐藏；先切到管理模式再验证工作台
     const switched = await run(`(async()=>{
@@ -239,8 +240,8 @@ async function main() {
   cleanup()
   sql(`INSERT INTO sys_user (username,password,role,nickname,status,deleted,created_at)
        SELECT '${USER}',password,'USER','工单自动化用户',1,0,NOW() FROM sys_user WHERE id=1`)
-  const userToken = await login(USER, 'admin')
-  const adminToken = await login('admin', 'admin')
+  const userToken = await login(USER, ADMIN_PASS)
+  const adminToken = await login('admin', ADMIN_PASS)
 
   console.log('\n【2】用户提交咨询')
   const created = await api('/api/cs/tickets', userToken, {
@@ -254,7 +255,7 @@ async function main() {
     `total=${listed.data?.total}`)
 
   console.log('\n【3】用户越权校验')
-  const otherToken = await login('admin', 'admin')
+  const otherToken = await login('admin', ADMIN_PASS)
   const denied = await api(`/api/cs/tickets/${ticketId}`, otherToken)
   check('管理员账号不能以普通用户身份查看他人咨询', denied.code !== 0, denied.message || `code=${denied.code}`)
 

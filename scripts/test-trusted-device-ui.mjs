@@ -13,6 +13,7 @@
 /**
  * 验证：已信任设备后，敏感操作弹窗不再要求输入口令（v5.93）
  */
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { writeFileSync } from 'node:fs'
@@ -65,7 +66,7 @@ function cleanup(adminId) {
 }
 
 async function main() {
-  const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: 'admin' } })
+  const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: ADMIN_PASS } })
   const token = login.json.data.token
   const me = await api('/api/auth/me', token)
   const adminId = me.json.data.id
@@ -114,7 +115,7 @@ async function main() {
   await run(`(async()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
    const i=document.querySelectorAll('.login-box input');
    set.call(i[0],'admin');i[0].dispatchEvent(new Event('input',{bubbles:true}));
-   set.call(i[1],'admin');i[1].dispatchEvent(new Event('input',{bubbles:true}));
+   set.call(i[1], ${JSON.stringify(ADMIN_PASS)});i[1].dispatchEvent(new Event('input',{bubbles:true}));
    await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();
    for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return 1}return 0})()`)
   await sleep(1000)

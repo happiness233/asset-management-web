@@ -9,6 +9,7 @@
 //  ⑤ 库里真的写了 lead_follow，线索状态按选择推进
 //  ⑥ 跑完还原状态（删测试跟进记录、把线索状态改回原值）
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -101,7 +102,7 @@ async function browserCheck(adminToken) {
       await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();
       for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return location.pathname}return 'stuck'})()`
 
-    await run(doLogin('admin', 'admin'))
+    await run(doLogin('admin', ADMIN_PASS))
     await sleep(1200)
     // 治理模式下业务页面会被拦，先切管理模式
     await run(`(async()=>{
@@ -215,7 +216,7 @@ async function browserCheck(adminToken) {
 async function main() {
   console.log(`\n目标线索：id=${LEAD_ID} listing=${LISTING_ID} 原状态=${ORIGIN_STATUS}`)
   cleanup()
-  const adminToken = await login('admin', 'admin')
+  const adminToken = await login('admin', ADMIN_PASS)
   const detail = await api(`/api/admin/leads?listingId=${LISTING_ID}&size=9999`, adminToken)
   check('接口能取到该标的的线索', JSON.stringify(detail.data?.list || []).includes(String(LEAD_ID)),
     `total=${detail.data?.total}`)

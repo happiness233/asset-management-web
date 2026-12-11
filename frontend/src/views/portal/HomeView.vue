@@ -8,7 +8,7 @@ import { ElMessage } from 'element-plus'
 import { fetchRecommend, fetchOverview, type ListingVO } from '@/api'
 import ListingCard from '@/components/ListingCard.vue'
 import FeatureBanner from '@/components/FeatureBanner.vue'
-import { CONTACT_MAILTO } from '@/utils/contact'
+import { copyContactEmail } from '@/utils/contact'
 import { featureLock, isFeatureReadonly, loadFeatures } from '@/utils/features'
 
 const router = useRouter()
@@ -131,6 +131,13 @@ function ackNotice() {
   } catch {
     // Safari 隐私模式下 sessionStorage 可能抛错，忽略即可
   }
+}
+
+/** 复制联系邮箱（不用 mailto 直跳，避免没装邮件客户端时打开空白页） */
+async function copyMail() {
+  const ok = await copyContactEmail()
+  if (ok) ElMessage.success('邮箱已复制到剪贴板')
+  else ElMessage.warning('复制失败，请手动记录邮箱')
 }
 
 onMounted(() => {
@@ -288,10 +295,11 @@ onMounted(() => {
       </div>
 
       <p class="notice-contact">
-        如需商业授权、定制开发或技术交流，欢迎邮件联系：
-        <a class="contact-mail" :href="CONTACT_MAILTO" title="点击写邮件">
+        如需定制开发，欢迎邮件联系：
+        <a class="contact-mail" href="javascript:void(0)" title="点击复制邮箱" @click="copyMail">
           <img class="mail-img" src="/img/mail-on-light.png" alt="联系邮箱" />
         </a>
+        <span class="copy-hint">点击可复制</span>
       </p>
     </div>
 
@@ -380,6 +388,12 @@ onMounted(() => {
   display: block;
   height: 16px;
   width: auto;
+}
+
+.notice-contact .copy-hint {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #94a3b8;
 }
 
 .home {

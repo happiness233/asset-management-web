@@ -11,7 +11,7 @@ import {
   type CsTicketVO, type CsCategory
 } from '@/api'
 import { connectCsSse } from '@/utils/cs-sse'
-import { CONTACT_MAILTO } from '@/utils/contact'
+import { copyContactEmail } from '@/utils/contact'
 import { loadFeatures, isFeatureOff, isFeatureReadonly, featureForRole } from '@/utils/features'
 
 const route = useRoute()
@@ -23,6 +23,17 @@ const unread = ref(0)
 /** 移动端导航抽屉（≤768px 显示汉堡按钮，桌面端完全不用） */
 const drawerOpen = ref(false)
 watch(() => route.fullPath, () => { drawerOpen.value = false })
+
+/**
+ * 复制联系邮箱。
+ * 不用 `mailto:` 直跳：没配置邮件客户端的机器会打开一个空白页，体验很差。
+ * 复制后用户可自行粘贴到任意邮箱，行为一致、不依赖客户端。
+ */
+async function copyMail() {
+  const ok = await copyContactEmail()
+  if (ok) ElMessage.success('邮箱已复制到剪贴板')
+  else ElMessage.warning('复制失败，请手动记录页脚邮箱')
+}
 
 /* ---------------- 右下角客服图标（v5.80 / v5.83 接入 SSE） ----------------
  * 有回复时服务端 SSE 推一条元数据，前端回 REST 拉未读与最近工单；
@@ -478,18 +489,15 @@ onMounted(loadUnread)
       <div class="copyright">
         <div class="ap-container">
           <p class="practice-note">
-            本站为<strong>个人练习项目</strong>，非商业用途；全部数据为虚构演示数据，不构成真实交易或法律意见。
+            本站为<strong>个人练习项目</strong>，非商业用途；全部数据均为虚构样例，不构成真实交易或法律意见。
           </p>
           <p class="contact-line">
-            如需商业授权、定制开发或技术交流，欢迎邮件联系：
-            <a class="contact-mail" :href="CONTACT_MAILTO" title="点击写邮件">
+            如需定制开发，欢迎邮件联系：
+            <a class="contact-mail" href="javascript:void(0)" title="点击复制邮箱" @click="copyMail">
               <img class="mail-img" src="/img/mail-on-dark.png" alt="联系邮箱" />
             </a>
+            <span class="copy-hint">点击可复制</span>
           </p>
-          <p>
-            法拍信息以法院公告为准，平台不代收交易资金。
-          </p>
-          <p>© 2026 资产处置平台</p>
         </div>
       </div>
     </footer>
@@ -831,6 +839,13 @@ onMounted(loadUnread)
   display: block;
   height: 17px;
   width: auto;
+}
+
+/* 「点击可复制」提示：跟在邮箱图片后面，淡一些但不小到看不见 */
+.copyright .copy-hint {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #6b7280;
 }
 
 @media (max-width: 1100px) {

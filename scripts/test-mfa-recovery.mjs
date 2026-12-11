@@ -13,6 +13,7 @@
 //
 //  用法：node scripts/test-mfa-recovery.mjs
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { createHmac } from 'node:crypto'
 import { execSync } from 'node:child_process'
 
@@ -86,7 +87,7 @@ async function api(path, { method = 'GET', token, body } = {}) {
 async function main() {
   console.log('\n【1】登录并绑定动态口令')
   const login = await api('/api/auth/login', {
-    method: 'POST', body: { username: 'admin', password: 'admin' }
+    method: 'POST', body: { username: 'admin', password: ADMIN_PASS }
   })
   if (login.code !== 0) throw new Error('登录失败: ' + login.message)
   const token = login.data.token

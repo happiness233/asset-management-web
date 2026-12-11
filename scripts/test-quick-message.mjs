@@ -6,6 +6,7 @@
 //  ② 弹窗能真的发出消息（用户端 sys_message 里能查到）
 //  ③ 顶栏铃铛左边有「协同消息」文字提示与未读条数
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -77,7 +78,7 @@ async function main() {
     await s.run(`(async()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
       const i=document.querySelectorAll('.login-box input');
       set.call(i[0],'admin');i[0].dispatchEvent(new Event('input',{bubbles:true}));
-      set.call(i[1],'admin');i[1].dispatchEvent(new Event('input',{bubbles:true}));
+      set.call(i[1], ${JSON.stringify(ADMIN_PASS)});i[1].dispatchEvent(new Event('input',{bubbles:true}));
       await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();
       for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return location.pathname}return 'stuck'})()`, sid)
 

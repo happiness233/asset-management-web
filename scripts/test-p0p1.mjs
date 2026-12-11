@@ -10,12 +10,13 @@
 //
 //  用法：node scripts/test-p0p1.mjs
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const BASE = 'http://127.0.0.1:5173'
-const USER = { username: 'admin', password: 'admin' }
+const USER = { username: 'admin', password: ADMIN_PASS }
 
 const checks = []
 function check(name, ok, extra = '') {

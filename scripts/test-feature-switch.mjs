@@ -12,6 +12,7 @@
 //  ⑧ 审计留痕 FEATURE_TOGGLE
 //  跑完把所有开关恢复启用。
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -71,7 +72,7 @@ function restoreAll() {
 async function main() {
   console.log('\n【1】准备')
   restoreAll()
-  const token = await login('admin', 'admin')
+  const token = await login('admin', ADMIN_PASS)
   // restoreAll() 是直改库，**不会清服务端的 5 秒开关缓存**：
   // 上一套用例刚停用过某个功能时，这里会读到旧状态（表现为"停用前接口就 423"）。
   // 调一次开关接口把缓存删掉，让本轮从确定的全启用状态开始。
@@ -220,7 +221,7 @@ async function browserCheck() {
     await run(`(async()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
       const i=document.querySelectorAll('.login-box input');
       set.call(i[0],'admin');i[0].dispatchEvent(new Event('input',{bubbles:true}));
-      set.call(i[1],'admin');i[1].dispatchEvent(new Event('input',{bubbles:true}));
+      set.call(i[1], ${JSON.stringify(ADMIN_PASS)});i[1].dispatchEvent(new Event('input',{bubbles:true}));
       await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();
       for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return location.pathname}return 'stuck'})()`)
     await sleep(1200)

@@ -13,6 +13,7 @@
 //  用法：node scripts/test-log-purge.mjs
 //  前置：后端 8081 + 前端 5173 在跑，MySQL 可用 root 免密（本地开发环境）
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -150,7 +151,7 @@ async function main() {
     console.log('\n【1】系统管理员登录并进入操作日志')
     const sid = await s.page(`${BASE}/login`, '.login-box')
     await sleep(1200)
-    const landed = await s.run(loginAs('admin', 'admin'), sid)
+    const landed = await s.run(loginAs('admin', ADMIN_PASS), sid)
     console.log(`  登录后落在 ${landed}`)
     await s.run(`location.href = '/admin/logs'`, sid)
     await sleep(3000)
@@ -246,7 +247,7 @@ async function main() {
       location.href = '/login'
     })()`, sid)
     await sleep(2600)
-    const probeLanding = await s.run(loginAs(PROBE, 'admin'), sid)
+    const probeLanding = await s.run(loginAs(PROBE, ADMIN_PASS), sid)
     await s.run(`location.href = '/admin/logs'`, sid)
     await sleep(2800)
     const probeView = await s.run(`(() => {

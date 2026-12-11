@@ -16,6 +16,7 @@
 //
 //  跑完把全部开关复位，并删除临时运营账号。
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { writeFileSync } from 'node:fs'
@@ -48,14 +49,14 @@ function cleanup() {
 async function main() {
   cleanup()
 
-  const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: 'admin' } })
+  const login = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: ADMIN_PASS } })
   const adminToken = login.json.data.token
 
   // 运营账号（非 SYSTEM）：SYSTEM 在治理模式下写操作先被权限拦成 403，测不到开关
   const pwd = sql("SELECT password FROM sys_user WHERE id=1")
   sql(`INSERT INTO sys_user (username,password,role,nickname,status,deleted,created_at,admin_role,user_type)
        VALUES ('opF_1','${pwd}','ADMIN','功能验证运营',1,0,NOW(),'ADMIN','PERSONAL')`)
-  const opLogin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'opF_1', password: 'admin' } })
+  const opLogin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'opF_1', password: ADMIN_PASS } })
   const opToken = opLogin.json?.data?.token
   check('运营账号可登录', !!opToken)
 
@@ -112,7 +113,7 @@ async function main() {
   // （该页除提交外没有别的写操作，父级只读即可"能看不能交"）
   sql(`INSERT INTO sys_user (username,password,role,nickname,status,deleted,created_at,user_type,phone,credit_code)
        VALUES ('opF_ent','${pwd}','ENTERPRISE','功能验证企业',1,0,NOW(),'ENTERPRISE','13900002001','91330100OPFENT01')`)
-  const entLogin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'opF_ent', password: 'admin' } })
+  const entLogin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'opF_ent', password: ADMIN_PASS } })
   const entToken = entLogin.json?.data?.token
   check('企业账号可登录', !!entToken)
   await setState('ENT_CERT', 'OFF', '验证：企业资质口径调整')
@@ -151,7 +152,7 @@ async function main() {
   await run(`(async()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
    const i=document.querySelectorAll('.login-box input');
    set.call(i[0],'admin');i[0].dispatchEvent(new Event('input',{bubbles:true}));
-   set.call(i[1],'admin');i[1].dispatchEvent(new Event('input',{bubbles:true}));
+   set.call(i[1], ${JSON.stringify(ADMIN_PASS)});i[1].dispatchEvent(new Event('input',{bubbles:true}));
    await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();
    for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return 1}return 0})()`)
   await sleep(1000)

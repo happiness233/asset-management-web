@@ -8,6 +8,7 @@
 //
 //  用法：node scripts/test-file-p2.mjs
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -99,7 +100,7 @@ async function main() {
       const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
       const i = document.querySelectorAll('.login-box input')
       set.call(i[0], 'admin'); i[0].dispatchEvent(new Event('input', { bubbles: true }))
-      set.call(i[1], 'admin'); i[1].dispatchEvent(new Event('input', { bubbles: true }))
+      set.call(i[1], ${JSON.stringify(ADMIN_PASS)}); i[1].dispatchEvent(new Event('input', { bubbles: true }))
       await new Promise(r => setTimeout(r, 300))
       document.querySelector('.login-box .submit').click()
       for (let k = 0; k < 40; k++) {

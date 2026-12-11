@@ -9,4 +9,37 @@ const PARTS = ['s19902770343', 'gmail', 'com']
 const AT = String.fromCharCode(64)
 const DOT = String.fromCharCode(46)
 
-export const CONTACT_MAILTO = `mailto:${PARTS[0]}${AT}${PARTS[1]}${DOT}${PARTS[2]}`
+export const CONTACT_EMAIL = `${PARTS[0]}${AT}${PARTS[1]}${DOT}${PARTS[2]}`
+export const CONTACT_MAILTO = `mailto:${CONTACT_EMAIL}`
+
+/**
+ * 复制邮箱到剪贴板。
+ *
+ * 优先用异步 Clipboard API（需要安全上下文 + 用户手势）；失败时退回
+ * `document.execCommand('copy')` 的 textarea 方案，兼容旧浏览器 / 权限被限的嵌入式浏览器。
+ * 不用 `mailto:` 跳转：没装邮件客户端的机器会打开空白页。
+ */
+export async function copyContactEmail(): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(CONTACT_EMAIL)
+    return true
+  } catch {
+    // 继续用兜底方案
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = CONTACT_EMAIL
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.top = '-1000px'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    ta.setSelectionRange(0, ta.value.length)
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch {
+    return false
+  }
+}

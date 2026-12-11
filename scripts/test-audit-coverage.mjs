@@ -10,6 +10,7 @@
 //
 //  用法：node scripts/test-audit-coverage.mjs
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { spawn, execSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -95,7 +96,7 @@ async function browserCheck() {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.text)
       return r.result.value
     }
-    await run(`(async()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;const i=document.querySelectorAll('.login-box input');set.call(i[0],'admin');i[0].dispatchEvent(new Event('input',{bubbles:true}));set.call(i[1],'admin');i[1].dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return location.pathname}return 'stuck'})()`)
+    await run(`(async()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;const i=document.querySelectorAll('.login-box input');set.call(i[0],'admin');i[0].dispatchEvent(new Event('input',{bubbles:true}));set.call(i[1], ${JSON.stringify(ADMIN_PASS)});i[1].dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,300));document.querySelector('.login-box .submit').click();for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,300));if(!location.pathname.startsWith('/login'))return location.pathname}return 'stuck'})()`)
     await run(`location.href='/admin/logs'`)
     await sleep(3000)
     const view = await run(`(() => {
@@ -132,7 +133,7 @@ async function main() {
   sql(`INSERT INTO sys_user (username,password,role,nickname,status,deleted,created_at)
        SELECT '${PROBE}',password,'USER','审计探针',1,0,NOW() FROM sys_user WHERE id=1`)
   const userId = Number(sql(`SELECT id FROM sys_user WHERE username='${PROBE}'`))
-  const login = await api('/api/auth/login', { method: 'POST', body: { username: 'admin', password: 'admin' } })
+  const login = await api('/api/auth/login', { method: 'POST', body: { username: 'admin', password: ADMIN_PASS } })
   if (login.code !== 0) throw new Error('登录失败：' + login.message)
   token = login.data.token
 

@@ -14,6 +14,7 @@
 //   ⑤ 重复使用同一个码被拒（状态 USED）
 //  跑完删除测试用户与申请记录。
 // ===================================================================
+import { ADMIN_PASS } from './e2e-admin.mjs'
 import { execSync } from 'node:child_process'
 
 const BASE = 'http://127.0.0.1:8081'
@@ -83,7 +84,7 @@ async function main() {
   check('未批准的申请不能重置', early.status === 400, `${early.status} ${early.json?.message || ''}`)
 
   console.log('\n【4】后台核实并生成重置码')
-  const admin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: 'admin' } })
+  const admin = await api('/api/auth/login', '', { method: 'POST', body: { username: 'admin', password: ADMIN_PASS } })
   const token = admin.json?.data?.token
   const list = await api(`/api/admin/password-resets?status=PENDING&keyword=prU_1`, token)
   const row = (list.json?.data?.list || [])[0]
