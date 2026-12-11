@@ -476,6 +476,9 @@ onMounted(loadUnread)
       </div>
       <div class="copyright">
         <div class="ap-container">
+          <p class="practice-note">
+            本站为<strong>个人练习项目</strong>，非商业用途；全部数据为虚构演示数据，不构成真实交易或法律意见。
+          </p>
           <p>
             法拍信息以法院公告为准，平台不代收交易资金。
           </p>
@@ -787,6 +790,17 @@ onMounted(loadUnread)
 .copyright p {
   margin: 0 0 4px;
   line-height: 1.7;
+}
+
+/* 项目性质声明：深色页脚上用暖色，一眼能看到但不喧宾夺主 */
+.copyright .practice-note {
+  margin-bottom: 8px;
+  color: #fbbf24;
+}
+
+.copyright .practice-note strong {
+  color: #fde68a;
+  font-weight: 600;
 }
 
 @media (max-width: 1100px) {
