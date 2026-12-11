@@ -1027,7 +1027,7 @@ export interface MessageItem {
 //     · ADMIN_NOTICES → 只在后台顶栏「协同消息」出现
 // ===================================================================
 export type AdminNoticeKind =
-  | 'UNBAN' | 'ASSET_REVIEW' | 'CANCEL' | 'LOCK' | 'CONSIGNMENT' | 'MANUAL' | 'SECURITY'
+  | 'UNBAN' | 'ASSET_REVIEW' | 'CANCEL' | 'LOCK' | 'CONSIGNMENT' | 'CS' | 'MANUAL' | 'SECURITY'
 
 /** 接收范围：仅超管 / 仅运营管理员 / 全部管理员 */
 export type AdminNoticeTarget = 'SYSTEM' | 'SUPER' | 'ADMIN' | 'ALL'
@@ -1041,6 +1041,8 @@ export interface AdminNotice {
   /** 系统自动事件为「系统」，手动发送为操作人昵称 */
   from: string
   fromRole?: AdminRole
+  /** 发送人账号 ID（来自 created_by）：系统通知为空，用于判断能否回复 */
+  fromAccountId?: number | null
   target: AdminNoticeTarget
   /**
    * 定向接收人（账号 ID）。为空 = 按 target 层级广播。
@@ -1071,12 +1073,14 @@ export function sendAdminNotice(
   title: string,
   content: string,
   target: AdminNoticeTarget,
-  toAccountIds?: number[]
+  toAccountIds?: number[],
+  /** 回复的原消息 ID：非空时服务端锁定接收人为原发送人，忽略 target/toAccountIds */
+  replyTo?: number
 ) {
   return request({
       url: '/admin/notices',
       method: 'post',
-      data: { title, content, target, toAccountIds }
+      data: { title, content, target, toAccountIds, replyTo }
     })
 }
 
@@ -1123,6 +1127,11 @@ export function markAdminNoticeRead(id: number) {
 
 export function markAllAdminNoticesRead() {
   return request({ url: '/admin/notices/read-all', method: 'put' })
+}
+
+/** 清空已读：只从本人列表隐藏，不影响其他管理员（服务端按 token 归属） */
+export function clearAdminNoticesRead(): Promise<{ count: number }> {
+  return request({ url: '/admin/notices/read-clear', method: 'put' })
 }
 
 /** 当前用户的消息（真实模式：服务端按 token 归属过滤，忽略 userId） */

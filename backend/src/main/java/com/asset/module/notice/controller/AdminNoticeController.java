@@ -69,6 +69,14 @@ public class AdminNoticeController {
         return R.ok(Map.of("count", count));
     }
 
+    @Operation(summary = "清空已读", description = "只把本人已读消息从自己列表隐藏，不影响通知本体与其他管理员")
+    @PutMapping("/read-clear")
+    public R<Map<String, Object>> clearRead() {
+        AdminPrincipal me = AuthContext.require();
+        int count = service.clearRead(me);
+        return R.ok(Map.of("count", count));
+    }
+
     @Operation(summary = "发送协同消息", description = "指定接收人时忽略广播范围；接收人必须是启用中的管理员")
     @PostMapping
     public R<Void> send(@Valid @RequestBody NoticeDtos.SendRequest request) {

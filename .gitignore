@@ -47,6 +47,9 @@ Desktop.ini
 # 工作区内部运行数据（E2E 日志、工作记忆、临时报告）
 .workbuddy/
 
+# 文档截图（本地留存，不入库）
+docs/screenshots/
+
 # E2E 本地凭据（系统管理员密码不写进仓库）
 scripts/e2e-secrets.json
 

@@ -86,6 +86,10 @@ function cleanup() {
   try { sql(`DELETE FROM cs_ticket_message WHERE ticket_id IN (SELECT id FROM cs_ticket WHERE user_id IN (SELECT id FROM sys_user WHERE username='${USER}'))`) } catch {}
   try { sql(`DELETE FROM cs_ticket WHERE user_id IN (SELECT id FROM sys_user WHERE username='${USER}')`) } catch {}
   try { sql(`DELETE FROM sys_user WHERE username='${USER}'`) } catch {}
+  // 管理员端「后台协同消息」写在 sys_admin_notice，不带 user_id，
+  // 不按标题清会留下"工单已删、通知还在"的孤儿，点「去处理」扑空。
+  try { sql(`DELETE FROM sys_admin_notice_read WHERE notice_id IN (SELECT id FROM sys_admin_notice WHERE kind='CS' AND title='有新的客服咨询' AND content LIKE '%工单自动化-csU%')`) } catch {}
+  try { sql(`DELETE FROM sys_admin_notice WHERE kind='CS' AND title='有新的客服咨询' AND content LIKE '%工单自动化-csU%'`) } catch {}
 }
 
 async function browserCheck() {

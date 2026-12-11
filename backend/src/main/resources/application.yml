@@ -153,10 +153,14 @@ app:
     orphan-files: ${JOB_ORPHAN_FILES:true}
     # 功能开关「预计恢复日」到点自动恢复启用
     feature-restore: ${JOB_FEATURE_RESTORE:true}
+    # 后台协同消息：超期且已读的物理删除（完全没人读的保留）
+    admin-notice-expired: ${JOB_ADMIN_NOTICE_EXPIRED:true}
     # 孤儿文件至少要存在这么久才删，避免误删「刚写盘、元数据未提交」的上传
     orphan-file-age-hours: ${JOB_ORPHAN_AGE_HOURS:24}
     # 回收站保留天数
     trash-retention-days: ${TRASH_RETENTION_DAYS:30}
+    # 协同消息保留天数（仅清理已读的）
+    admin-notice-retention-days: ${ADMIN_NOTICE_RETENTION_DAYS:30}
 
 # ---------------- 日志 ----------------
 logging:

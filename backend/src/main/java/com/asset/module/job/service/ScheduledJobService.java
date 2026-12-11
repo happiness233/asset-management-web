@@ -8,6 +8,7 @@ import com.asset.module.auth.mapper.SysUserMapper;
 import com.asset.module.consign.service.ConsignmentService;
 import com.asset.module.file.service.FileCleanupService;
 import com.asset.module.lock.service.LockService;
+import com.asset.module.notice.service.AdminNoticeService;
 import com.asset.module.portal.service.AdminListingService;
 import com.asset.module.usercenter.service.MyReminderService;
 import com.asset.security.AdminPrincipal;
@@ -42,6 +43,8 @@ import java.util.function.Supplier;
  *       把"当前有多少已过期授权"暴露出来，避免没人察觉；</li>
  *   <li><b>auctionReminder</b>：法拍开拍前 3 天 → 全局补推订阅提醒（原先进应用才推）；</li>
  *   <li><b>orphanFiles</b>：磁盘上存在但 {@code sys_upload_file} 没有元数据的文件 → 超过 24 小时后删除。</li>
+ *   <li><b>adminNoticeExpired</b>：协同消息超过保留期（默认 30 天）且已被读过 → 物理删除本体与已读关联；
+ *       完全没人读的保留（可能还有人在等这条待办）；待办事实源在业务模块，删通知不影响处理。</li>
  * </ol>
  *
  * <p><b>三条工程约束</b>：
@@ -61,13 +64,14 @@ public class ScheduledJobService {
 
     public static final List<String> JOB_NAMES = List.of(
             "consignmentExpired", "trashExpired", "lockExpired", "permissionExpired",
-            "auctionReminder", "orphanFiles", "featureRestore");
+            "auctionReminder", "orphanFiles", "featureRestore", "adminNoticeExpired");
 
     private final ConsignmentService consignmentService;
     private final LockService lockService;
     private final AdminListingService listingService;
     private final MyReminderService reminderService;
     private final FileCleanupService fileCleanupService;
+    private final AdminNoticeService adminNoticeService;
     private final com.asset.module.feature.service.FeatureSwitchService featureSwitchService;
     private final SysUserMapper userMapper;
     private final AdminOperationLogger operationLogger;
@@ -91,8 +95,12 @@ public class ScheduledJobService {
     private boolean orphanFilesEnabled;
     @Value("${app.jobs.feature-restore:true}")
     private boolean featureRestoreEnabled;
+    @Value("${app.jobs.admin-notice-expired:true}")
+    private boolean adminNoticeEnabled;
     @Value("${app.jobs.trash-retention-days:30}")
     private int trashRetentionDays;
+    @Value("${app.jobs.admin-notice-retention-days:30}")
+    private int adminNoticeRetentionDays;
 
     private final AtomicReference<Map<String, Object>> lastRun = new AtomicReference<>();
 
@@ -101,6 +109,7 @@ public class ScheduledJobService {
                                AdminListingService listingService,
                                MyReminderService reminderService,
                                FileCleanupService fileCleanupService,
+                               AdminNoticeService adminNoticeService,
                                com.asset.module.feature.service.FeatureSwitchService featureSwitchService,
                                SysUserMapper userMapper,
                                AdminOperationLogger operationLogger,
@@ -110,6 +119,7 @@ public class ScheduledJobService {
         this.listingService = listingService;
         this.reminderService = reminderService;
         this.fileCleanupService = fileCleanupService;
+        this.adminNoticeService = adminNoticeService;
         this.featureSwitchService = featureSwitchService;
         this.userMapper = userMapper;
         this.operationLogger = operationLogger;
@@ -160,6 +170,9 @@ public class ScheduledJobService {
         results.add(run("orphanFiles", orphanFilesEnabled, fileCleanupService::cleanupOrphans));
         // 功能开关的"预计恢复日"到点自动恢复；没设 eta 的（长期停用）不动
         results.add(run("featureRestore", featureRestoreEnabled, featureSwitchService::restoreExpired));
+        // 协同消息：超期且已读的通知物理删除，连带清已读关联，避免无限堆积
+        results.add(run("adminNoticeExpired", adminNoticeEnabled,
+                () -> adminNoticeService.purgeExpired(adminNoticeRetentionDays)));
 
         // permissionExpired 是只读观测值（每次都返回同样的数量），不算「本轮处理数」，
         // 否则空跑也会因为一个过期授权每 5 分钟写一条审计，日志表会被刷屏
@@ -203,6 +216,8 @@ public class ScheduledJobService {
             case "permissionExpired" -> run(name, true, this::countExpiredPermissions);
             case "orphanFiles" -> run(name, true, fileCleanupService::cleanupOrphans);
             case "featureRestore" -> run(name, true, featureSwitchService::restoreExpired);
+            case "adminNoticeExpired" -> run(name, true,
+                    () -> adminNoticeService.purgeExpired(adminNoticeRetentionDays));
             default -> run(name, true, reminderService::dispatchAll);
         };
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -220,6 +235,7 @@ public class ScheduledJobService {
         data.put("enabled", enabled);
         data.put("cron", cron);
         data.put("trashRetentionDays", trashRetentionDays);
+        data.put("adminNoticeRetentionDays", adminNoticeRetentionDays);
         Map<String, Boolean> flags = new LinkedHashMap<>();
         flags.put("consignmentExpired", consignmentEnabled);
         flags.put("trashExpired", trashEnabled);
@@ -227,6 +243,8 @@ public class ScheduledJobService {
         flags.put("permissionExpired", permissionEnabled);
         flags.put("auctionReminder", reminderEnabled);
         flags.put("orphanFiles", orphanFilesEnabled);
+        flags.put("featureRestore", featureRestoreEnabled);
+        flags.put("adminNoticeExpired", adminNoticeEnabled);
         data.put("jobs", flags);
         data.put("jobNames", JOB_NAMES);
         data.put("lastRun", lastRun.get());

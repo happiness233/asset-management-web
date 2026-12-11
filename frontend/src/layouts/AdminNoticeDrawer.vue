@@ -11,9 +11,9 @@
  */
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  fetchAdminNotices, markAdminNoticeRead, markAllAdminNoticesRead,
+  fetchAdminNotices, markAdminNoticeRead, markAllAdminNoticesRead, clearAdminNoticesRead,
   sendAdminNotice, fetchAdminContacts, onMockDataChange,
   type AdminNoticeView, type AdminNoticeTarget, type AdminNoticeKind,
   type AdminContact, type AdminRole
@@ -34,6 +34,10 @@ type SendMode = AdminNoticeTarget | 'DIRECT'
 const form = ref<{ title: string; content: string; mode: SendMode; receiverIds: number[] }>({
   title: '', content: '', mode: 'DIRECT', receiverIds: []
 })
+/** 非空表示当前在「回复」某条消息；接收人由服务端按原消息发送人锁定 */
+const replyTo = ref<number | null>(null)
+/** 回复目标昵称，仅用于撰写区提示 */
+const replyTargetName = ref('')
 const contacts = ref<AdminContact[]>([])
 const contactsLoading = ref(false)
 
@@ -72,6 +76,7 @@ const KIND_META: Record<AdminNoticeKind, { label: string; color: string }> = {
   CANCEL: { label: '注销申请', color: '#dc2626' },
   LOCK: { label: '资产锁定', color: '#7c3aed' },
   CONSIGNMENT: { label: '个人委托', color: '#0891b2' },
+  CS: { label: '客服咨询', color: '#059669' },
   SECURITY: { label: '安全与权限', color: '#b91c1c' },
   MANUAL: { label: '协同消息', color: '#0f766e' }
 }
@@ -95,12 +100,45 @@ const SEND_MODES: { value: SendMode; label: string }[] = [
   { value: 'DIRECT', label: '指定人员' }
 ]
 
+function resetCompose() {
+  composing.value = false
+  replyTo.value = null
+  replyTargetName.value = ''
+  form.value = { title: '', content: '', mode: 'DIRECT', receiverIds: [] }
+}
+
 function toggleCompose() {
-  composing.value = !composing.value
-  if (composing.value) void loadContacts()
+  if (composing.value) { resetCompose(); return }
+  replyTo.value = null
+  replyTargetName.value = ''
+  form.value = { title: '', content: '', mode: 'DIRECT', receiverIds: [] }
+  composing.value = true
+  void loadContacts()
+}
+
+/**
+ * 回复某条协同消息：锁定接收人为原发送人，标题带 Re: 前缀，内容引用原文。
+ * 只对「人发的、且不是自己发的」消息开放——系统通知没有发送人，自己也不回自己。
+ */
+function canReply(n: AdminNoticeView): boolean {
+  return n.kind === 'MANUAL' && !!n.fromAccountId && n.fromAccountId !== userStore.user?.id
+}
+
+function startReply(n: AdminNoticeView) {
+  replyTo.value = n.id
+  replyTargetName.value = n.from
+  form.value = {
+    title: n.title.startsWith('Re:') ? n.title : `Re: ${n.title}`,
+    content: `【回复 ${n.from}：${n.title}】\n${n.content}\n\n`,
+    mode: 'DIRECT',
+    receiverIds: n.fromAccountId ? [n.fromAccountId] : []
+  }
+  composing.value = true
+  // 回复不重新拉取联系人列表；撰写区的接收人选择器在回复态下会禁用
 }
 
 const unread = computed(() => items.value.filter((n) => !n.read).length)
+const readCount = computed(() => items.value.filter((n) => n.read).length)
 const shown = computed(() =>
   filter.value === 'unread' ? items.value.filter((n) => !n.read) : items.value
 )
@@ -133,6 +171,21 @@ async function markAll() {
   await load()
 }
 
+/** 清空已读：只从自己列表隐藏，其他管理员未读的消息不受影响 */
+async function clearRead() {
+  if (!readCount.value) return
+  try {
+    await ElMessageBox.confirm(
+      `将从你的列表中隐藏 ${readCount.value} 条已读消息，其他管理员的未读消息不受影响。`,
+      '清空已读',
+      { type: 'warning', confirmButtonText: '确认清空', cancelButtonText: '取消' }
+    )
+  } catch { return }
+  const res = await clearAdminNoticesRead()
+  ElMessage.success(`已清空 ${res?.count ?? 0} 条已读消息`)
+  await load()
+}
+
 async function go(n: AdminNoticeView) {
   await markAdminNoticeRead(n.id)
   if (!n.link) { await load(); return }
@@ -145,7 +198,7 @@ async function submit() {
     ElMessage.warning('请填写标题与内容')
     return
   }
-  if (form.value.mode === 'DIRECT' && !form.value.receiverIds.length) {
+  if (!replyTo.value && form.value.mode === 'DIRECT' && !form.value.receiverIds.length) {
     ElMessage.warning('请选择接收人')
     return
   }
@@ -155,15 +208,11 @@ async function submit() {
       form.value.title,
       form.value.content,
       target,
-      form.value.mode === 'DIRECT' ? form.value.receiverIds : undefined
+      form.value.mode === 'DIRECT' ? form.value.receiverIds : undefined,
+      replyTo.value ?? undefined
     )
-    ElMessage.success(
-      form.value.mode === 'DIRECT'
-        ? `已发送给 ${selectedNames.value.length} 位管理员`
-        : '协同消息已发送'
-    )
-    composing.value = false
-    form.value = { title: '', content: '', mode: 'DIRECT', receiverIds: [] }
+    ElMessage.success(replyTo.value ? `已回复 ${replyTargetName.value}` : '协同消息已发送')
+    resetCompose()
     await load()
   } catch (e) {
     ElMessage.error((e as Error).message || '发送失败')
@@ -185,6 +234,7 @@ async function submit() {
       </el-radio-group>
       <div class="head-actions">
         <el-button size="small" text :disabled="!unread" @click="markAll">全部已读</el-button>
+        <el-button size="small" text :disabled="!readCount" @click="clearRead">清空已读</el-button>
         <el-button size="small" type="primary" plain @click="toggleCompose">
           {{ composing ? '取消' : '发消息' }}
         </el-button>
@@ -194,15 +244,20 @@ async function submit() {
     <div class="read-hint">点击消息即可标记已读，不用再点按钮</div>
 
     <div v-if="composing" class="compose">
-      <div class="compose-label">发送给</div>
-      <el-radio-group v-model="form.mode" size="small" class="mode-group">
-        <el-radio-button v-for="m in SEND_MODES" :key="m.value" :value="m.value">
-          {{ m.label }}
-        </el-radio-button>
-      </el-radio-group>
+      <template v-if="replyTo">
+        <div class="compose-label">回复 {{ replyTargetName }}（接收人已自动锁定，不可更改）</div>
+      </template>
+      <template v-else>
+        <div class="compose-label">发送给</div>
+        <el-radio-group v-model="form.mode" size="small" class="mode-group">
+          <el-radio-button v-for="m in SEND_MODES" :key="m.value" :value="m.value">
+            {{ m.label }}
+          </el-radio-button>
+        </el-radio-group>
+      </template>
 
       <el-select
-        v-if="form.mode === 'DIRECT'"
+        v-if="!replyTo && form.mode === 'DIRECT'"
         v-model="form.receiverIds"
         multiple
         filterable
@@ -219,7 +274,10 @@ async function submit() {
           :value="c.id"
         />
       </el-select>
-      <div v-if="form.mode === 'DIRECT'" class="receiver-tip">
+      <div v-if="replyTo" class="receiver-tip">
+        仅 {{ replyTargetName }} 能看到这条回复
+      </div>
+      <div v-else-if="form.mode === 'DIRECT'" class="receiver-tip">
         <span v-if="selectedNames.length">仅 {{ selectedNames.join('、') }} 能看到这条消息</span>
         <span v-else>仅所选管理员可见，适合一对一沟通</span>
       </div>
@@ -229,7 +287,7 @@ async function submit() {
 
       <el-input v-model="form.title" maxlength="50" show-word-limit placeholder="标题，例如：请复核今日解封申请" />
       <el-input v-model="form.content" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="内容" />
-      <el-button type="primary" size="small" @click="submit">发送</el-button>
+      <el-button type="primary" size="small" @click="submit">{{ replyTo ? '发送回复' : '发送' }}</el-button>
     </div>
 
     <div v-loading="loading" class="notice-list">
@@ -253,6 +311,7 @@ async function submit() {
         <div class="ni-bottom">
           <span class="ni-from">来自 {{ n.from }}</span>
           <div>
+            <el-button v-if="canReply(n)" size="small" text type="primary" @click.stop="startReply(n)">回复</el-button>
             <el-button v-if="n.link" size="small" text type="primary" @click.stop="go(n)">去处理</el-button>
             <span v-if="!n.read" class="ni-unread-tip">点击标为已读</span>
           </div>

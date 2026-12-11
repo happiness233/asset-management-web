@@ -74,7 +74,7 @@ public class AdminNoticeService {
         for (AdminNotice n : rows) {
             result.add(new NoticeDtos.NoticeVO(
                     n.getId(), n.getKind(), n.getTitle(), n.getContent(), n.getLink(),
-                    n.getSenderName(), n.getSenderRole(), n.getTargetRole(),
+                    n.getSenderName(), n.getSenderRole(), n.getCreatedBy(), n.getTargetRole(),
                     parseIds(n.getToAccountIds()), readIds.contains(n.getId()),
                     n.getCreatedAt() == null ? "" : n.getCreatedAt().format(FMT)));
         }
@@ -88,7 +88,14 @@ public class AdminNoticeService {
         return rows.stream().filter(n -> !readIds.contains(n.getId())).count();
     }
 
-    /** 可见范围：定向消息 > 层级广播。两段必须都在括号里，否则 OR 会把权限条件整段短路 */
+    /**
+     * 可见范围：定向消息 > 层级广播。两段必须都在括号里，否则 OR 会把权限条件整段短路。
+     *
+     * <p>最后一段排除本人已「清空已读」的消息（{@code sys_admin_notice_read.cleared=1}）：
+     * 清空是"从自己列表隐藏"，通知本体与其他人的可见性都不变，所以必须按 accountId 过滤。
+     * 注意不能只靠 {@code readNoticeIds} 跳过——那样消息会留在列表里却被当成未读，
+     * 未读数反而增加。
+     */
     private LambdaQueryWrapper<AdminNotice> visible(Long accountId, String role) {
         String idText = String.valueOf(accountId);
         return Wrappers.<AdminNotice>lambdaQuery()
@@ -97,7 +104,10 @@ public class AdminNoticeService {
                         .or(x -> x.isNull(AdminNotice::getToAccountIds)
                                 .and(y -> y.eq(AdminNotice::getTargetRole, "ALL")
                                         .or()
-                                        .eq(AdminNotice::getTargetRole, role))));
+                                        .eq(AdminNotice::getTargetRole, role))))
+                .apply("NOT EXISTS (SELECT 1 FROM sys_admin_notice_read cr"
+                        + " WHERE cr.notice_id = sys_admin_notice.id"
+                        + " AND cr.account_id = {0} AND cr.cleared = 1)", accountId);
     }
 
     // ------------------------------------------------------------------
@@ -117,9 +127,50 @@ public class AdminNoticeService {
     }
 
     /**
-     * 管理员主动发送协同消息。
+     * 手动清空已读：只把本人已读过的消息从自己列表隐藏，通知本体与其他人的已读状态都不动。
+     *
+     * <p>通过 {@code cleared=1} 实现而不是删除行——删已读行会让消息重新变回未读，
+     * 删通知本体会让还没读的管理员也看不到。这是"按人隐藏"的唯一正确做法。
+     */
+    @Transactional
+    public int clearRead(AdminPrincipal actor) {
+        int count = mapper.clearRead(actor.accountId());
+        if (count > 0) {
+            operationLogger.entry(actor, "协同消息", AuditActions.ADMIN_NOTICE)
+                    .target(AuditTarget.NOTICE, "清空已读")
+                    .detail("从自己列表隐藏 " + count + " 条已读协同消息（不影响其他管理员）")
+                    .diff("已读 " + count + " 条", "已隐藏 0 条未读")
+                    .write();
+        }
+        return count;
+    }
+
+    /**
+     * 定时清理入口：删除「超过保留期且已读过」的通知本体及其全部已读关联。
+     *
+     * @return 本轮物理删除的通知条数（供 job 汇总审计，有变化才写日志）
+     */
+    @Transactional
+    public int purgeExpired(int retentionDays) {
+        int days = retentionDays > 0 ? retentionDays : 30;
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(days);
+        int notices = mapper.deleteExpiredRead(cutoff);
+        if (notices > 0) mapper.deleteOrphanReads();
+        return notices;
+    }
+
+    /**
+     * 管理员主动发送协同消息；带 {@code replyTo} 时为「回复」模式。
      *
      * <p>指定接收人时逐个校验「存在 + 是启用中的管理员」，避免消息发进黑洞。
+     *
+     * <p>回复模式的两条铁律：
+     * <ol>
+     *   <li><b>接收人由服务端推定</b>：取原消息的 {@code created_by}，完全忽略前端传来的
+     *       {@code target/toAccountIds}，防止把回复偷偷发给别人；</li>
+     *   <li><b>先校验可见性</b>：当前管理员必须能看见原消息（与 {@code markRead} 同一口径），
+     *       否则一律当「消息不存在」返回 404，既不确认存在性也不允许回复。</li>
+     * </ol>
      */
     @Transactional
     public void send(AdminPrincipal actor, NoticeDtos.SendRequest request) {
@@ -131,13 +182,38 @@ public class AdminNoticeService {
         List<Long> receivers = request.toAccountIds() == null ? List.of()
                 : request.toAccountIds().stream().filter(java.util.Objects::nonNull).distinct().toList();
 
+        Long replyTo = request.replyTo();
+        if (replyTo != null) {
+            // ---- 回复模式：接收人由服务端锁定为原消息作者，忽略前端传的接收人 ----
+            AdminNotice origin = mapper.selectById(replyTo);
+            if (origin == null || !canSee(origin, actor.accountId(), actor.adminRole())) {
+                // 不存在 or 越权，统一 404：不泄露他人消息的存在性
+                throw BusinessException.notFound("消息不存在");
+            }
+            Long authorId = origin.getCreatedBy();
+            if (authorId == null) throw BusinessException.badRequest("系统通知不支持回复");
+            if (authorId.equals(actor.accountId())) throw BusinessException.badRequest("不能回复自己发的消息");
+            receivers = List.of(authorId);
+            target = "ALL";
+
+            // 标题/内容自动补上下文，超长截断以免触发字段长度限制
+            if (!title.startsWith("Re:")) title = "Re: " + title;
+            if (title.length() > 200) title = title.substring(0, 200);
+            String quote = "【回复 " + origin.getSenderName() + "：" + origin.getTitle() + "】\n"
+                    + (origin.getContent() == null ? "" : origin.getContent());
+            if (quote.length() > 400) quote = quote.substring(0, 400) + "…";
+            content = quote + "\n\n" + content;
+            if (content.length() > 1000) content = content.substring(0, 1000);
+        }
+
         if (!receivers.isEmpty()) {
             List<SysUser> users = userMapper.selectList(Wrappers.<SysUser>lambdaQuery()
                     .in(SysUser::getId, receivers)
                     .eq(SysUser::getRole, "ADMIN")
                     .eq(SysUser::getStatus, 1));
             if (users.size() != receivers.size()) {
-                throw BusinessException.badRequest("所选接收人不存在或已停用，请重新选择");
+                throw BusinessException.badRequest(
+                        replyTo != null ? "原消息发送人已停用，无法回复" : "所选接收人不存在或已停用，请重新选择");
             }
             target = "ALL"; // 定向消息的 target 只作兜底展示，真实范围由 to_account_ids 决定
         } else if (!TARGETS.contains(target)) {
@@ -167,7 +243,7 @@ public class AdminNoticeService {
                 : "指定 " + receivers.size() + " 人";
         operationLogger.entry(actor, "协同消息", AuditActions.ADMIN_NOTICE)
                 .target(AuditTarget.NOTICE, title)
-                .detail("发送给 " + scope + "：" + title)
+                .detail((replyTo == null ? "发送给 " : "回复消息 #" + replyTo + " 给 ") + scope + "：" + title)
                 .diff("未发送", "已送达（" + scope + "）")
                 .write();
     }

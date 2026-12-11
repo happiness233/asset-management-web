@@ -1237,15 +1237,23 @@ CREATE TABLE IF NOT EXISTS `sys_admin_notice`
   DEFAULT CHARSET = utf8mb4 COMMENT ='后台协同消息（管理员待办 / 层级沟通，与用户站内信分表）';
 
 -- 18.13.2 已读状态按管理员账号分别记录，点击消息即已读（幂等）
+-- cleared=1 表示该管理员主动「清空已读」：消息本体保留（其他未读管理员仍可见），
+-- 只对本人从列表隐藏；自动清理 job 会按保留期物理删除本体与本表的全部关联记录。
 CREATE TABLE IF NOT EXISTS `sys_admin_notice_read`
 (
     `notice_id`  BIGINT   NOT NULL,
     `account_id` BIGINT   NOT NULL COMMENT '管理员账号 ID',
     `read_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `cleared`    TINYINT(1) NOT NULL DEFAULT 0 COMMENT '本人是否已清空：1=从自己列表隐藏',
     PRIMARY KEY (`notice_id`, `account_id`),
-    KEY `idx_account` (`account_id`, `read_at`)
+    KEY `idx_account` (`account_id`, `read_at`),
+    KEY `idx_cleared` (`cleared`, `read_at`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='协同消息已读记录（一人一条，重复点击不报错）';
+
+-- 已有库升级：补 cleared 列（CREATE TABLE IF NOT EXISTS 对现存表不生效）
+CALL sp_add_column_if_absent('sys_admin_notice_read', 'cleared',
+    "TINYINT(1) NOT NULL DEFAULT 0 COMMENT '本人是否已清空：1=从自己列表隐藏' AFTER `read_at`");
 
 -- 18.13.3 应急恢复码：仅 SYSTEM 可签发，库中只存哈希、用完即失效
 CREATE TABLE IF NOT EXISTS `sys_recovery_code`
