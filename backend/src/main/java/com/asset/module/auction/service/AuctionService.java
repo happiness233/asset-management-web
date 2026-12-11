@@ -469,7 +469,7 @@ public class AuctionService {
         for (AuctionSignup s : rows) {
             result.add(new AuctionDtos.SignupVO(
                     s.getId(), s.getSignupNo(), s.getSessionId(), s.getListingId(), s.getUserId(),
-                    s.getRealName(), s.getPhone(), s.getIdCard(), s.getCompany(),
+                    s.getRealName(), maskPhone(s.getPhone()), maskIdCard(s.getIdCard()), s.getCompany(),
                     s.getDepositPaid() != null && s.getDepositPaid() == 1, s.getBidderNo(),
                     s.getSignupStatus(), s.getReviewRemark(),
                     s.getReviewerId() == null ? null : reviewers.get(s.getReviewerId()),
@@ -508,6 +508,15 @@ public class AuctionService {
     private static String maskIdCard(String value) {
         String s = value == null ? "" : value.trim().toUpperCase();
         return s.length() < 10 ? s : s.substring(0, 6) + "********" + s.substring(s.length() - 4);
+    }
+
+    /**
+     * 报名列表/详情统一只下发脱敏手机号（前 3 后 4）。
+     * 对已脱敏值幂等，避免历史数据重复打码；完整号不从任何报名接口下发。
+     */
+    private static String maskPhone(String value) {
+        String s = value == null ? "" : value.trim();
+        return s.length() < 7 ? s : s.substring(0, 3) + "****" + s.substring(s.length() - 4);
     }
 
     private static boolean notBlank(String v) {
