@@ -50,8 +50,11 @@ Desktop.ini
 # 文档截图（本地留存，不入库）
 docs/screenshots/
 
-# E2E 本地凭据（系统管理员密码不写进仓库）
-scripts/e2e-secrets.json
+# scripts 目录：测试/本机辅助脚本仅本地留存，不入库；只保留区划数据生成所需文件
+# 用 scripts/* 而非 scripts/，保证下面两条白名单能生效
+scripts/*
+!scripts/build-region-csv.py
+!scripts/pcas-code.json
 
 # IDEA 运行配置（含本机绝对路径）
 .run/
