@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fef3c7"/><stop offset="1" stop-color="#fde68a"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="420" fill="url(#bg)"/>
+  <rect x="28" y="28" width="544" height="364" fill="none" stroke="#b45309" stroke-width="3" rx="6"/>
+  <rect x="40" y="40" width="520" height="340" fill="none" stroke="#d97706" stroke-width="1" rx="4"/>
+  <text x="300" y="96" text-anchor="middle" font-family="serif" font-size="34" font-weight="bold" fill="#7c2d12">房 屋 所 有 权 证</text>
+  <text x="300" y="130" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#92400e">（演示用示意图 · 非真实证件）</text>
+  <line x1="90" y1="150" x2="510" y2="150" stroke="#b45309" stroke-width="2"/>
+  <g font-family="sans-serif" font-size="16" fill="#451a03">
+    <text x="90" y="190">权 利 人：某资产经营有限公司</text>
+    <text x="90" y="226">房屋坐落：杭州市西湖区文一西路 128 号 5 幢 1201 室</text>
+    <text x="90" y="262">建筑面积：128.5 ㎡</text>
+    <text x="90" y="298">用 途：住宅　权利性质：出让</text>
+    <text x="90" y="334">不动产权证号：浙(2026)杭州市不动产权第 0001234 号</text>
+  </g>
+  <text x="440" y="372" text-anchor="middle" font-family="serif" font-size="15" fill="#b45309">登记机关（章）</text>
+</svg>

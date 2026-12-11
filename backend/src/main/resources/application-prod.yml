@@ -1,0 +1,29 @@
+# ===================================================================
+#  生产环境配置（profile: prod）
+#  所有敏感项必须通过环境变量注入，禁止硬编码
+# ===================================================================
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME:asset_platform}?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      minimum-idle: 10
+      maximum-pool-size: 50
+
+mybatis-plus:
+  configuration:
+    # 生产关闭 SQL 打印
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+logging:
+  level:
+    root: warn
+    com.asset: info
+  file:
+    name: ${LOG_PATH:./logs}/asset-platform.log
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB
+      max-history: 30

@@ -1,0 +1,795 @@
+<script setup lang="ts">
+/**
+ * 后台：功能开关（v5.87，v5.88 改版）
+ *
+ * 迭代期间需要临时停掉某个功能时，在这里点一下即可，不必改代码重启。
+ * 规则都在服务端，这里只是操作界面：
+ *  · 停用 / 只读必须填原因（会展示在用户看到的维护页上）；
+ *  · 父子关系用**可展开的树**表示，父功能停用时子功能一并失效，
+ *    并额外标出"实际生效"状态——否则子功能写着"启用"会让人以为开关坏了；
+ *  · 填了预计恢复日的，到期由定时任务自动恢复（每 5 分钟扫一次），不必人盯。
+ */
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { fetchAdminFeatures, updateFeature, type AdminFeatureVO, type FeatureState } from '@/api'
+import { loadFeatures } from '@/utils/features'
+
+interface FeatureRow extends AdminFeatureVO {
+  children?: FeatureRow[]
+}
+
+const loading = ref(false)
+const rows = ref<AdminFeatureVO[]>([])
+const keyword = ref('')
+/**
+ * 三个分组：前台 / 后台 / 客服。
+ *
+ * 客服单独拎出来是因为它横跨前后台（用户侧咨询 + 坐席工作台），
+ * 以前挂在前台分组里带「共用」标签，接在线对话时要改两处；
+ * 现在统一在这个分组里管，用户客服 / 企业客服 / 工作台各自独立。
+ */
+const scopeTab = ref<'PORTAL' | 'ADMIN' | 'CS'>('PORTAL')
+/**
+ * 树形表格的展开状态只能由 `default-expand-all` 决定，`toggleRowExpansion` 对树数据不生效。
+ * 所以展开/收起靠换 `:key` 重建表格——切换时滚动位置会回到顶部，这个代价可以接受。
+ */
+const allExpanded = ref(true)
+
+const STATE_LABELS: Record<FeatureState, string> = { ON: '启用', READONLY: '只读', OFF: '停用' }
+const STATE_TYPES: Record<FeatureState, 'success' | 'warning' | 'info'> = {
+  ON: 'success', READONLY: 'warning', OFF: 'info'
+}
+
+/**
+ * 三种状态**实际会发生什么**（调整弹窗里随选择实时切换）。
+ *
+ * 必须写结果、不写术语：运营看的是"用户会看到什么"，
+ * 不是"系统把它标成 OFF"。文案与真实行为保持一致——
+ * 停用是隐藏入口，只读是保留入口但锁写入，两者不要混。
+ */
+const STATE_HINTS: Record<FeatureState, { title: string; detail: string; warn?: string }> = {
+  ON: {
+    title: '完全开放',
+    detail: '入口可见，查看与提交都正常。'
+  },
+  READONLY: {
+    title: '可看不可写',
+    detail: '入口和页面照常保留，历史数据可以查看；提交、保存、删除这类写操作会被拒绝，并提示维护原因。适合"先让大家查着、暂时不收新数据"。'
+  },
+  OFF: {
+    title: '入口隐藏',
+    detail: '导航、菜单、按钮里都不再出现该功能，接口一律拒绝；已经打开旧页面的用户会被带到维护页。适合整块暂停。',
+    warn: '非重大问题不建议直接停用：入口会消失、用户完全无法访问，恢复只能靠人工操作。如果只是暂时不收新提交，请优先选「只读」。'
+  }
+}
+
+/**
+ * 点整行即可展开/收起父功能（v5.96）。
+ *
+ * 树表的展开状态不在数据里，只能靠左侧那个小三角；对触控板/大屏用户来说
+ * "先找准 12px 的箭头"很别扭。这里直接用 arrow 元素的 click 代劳：
+ *  - 点到按钮/链接/箭头本身时交给元素自己处理，避免一次点击翻两次；
+ *  - 没有子行的行没有箭头，什么也不做。
+ */
+function onRowClick(_row: unknown, _column: unknown, event: Event) {
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('button') || target.closest('a') || target.closest('.el-table__expand-icon')) return
+  const tr = target.closest('tr')
+  tr?.querySelector<HTMLElement>('.el-table__expand-icon')?.click()
+}
+
+/** 有子功能的父行给个手型，暗示"整行可点" */
+function rowClassName({ row }: { row: FeatureRow }) {
+  return row.children?.length ? 'row-expandable' : ''
+}
+
+/** el-table 的 slot row 是 DefaultRow，取字段前先收窄类型（否则 vue-tsc 报隐式 any） */
+function asFeature(row: unknown): FeatureRow {
+  return row as FeatureRow
+}
+const stateLabel = (row: unknown) => STATE_LABELS[asFeature(row).state]
+const stateType = (row: unknown) => STATE_TYPES[asFeature(row).state]
+
+/**
+ * 当前 tab 下的功能：按后端下发的 `tabs` 分组。
+ * 客服分组里的「我的客服」原本挂在用户/企业模块下，父级不在本分组，
+ * treeRows 会把它当孤儿提到顶层——这正是想要的平铺效果。
+ */
+const scopeRows = computed(() => rows.value.filter((r) =>
+  (r.tabs || [r.scope]).includes(scopeTab.value)))
+
+const tabCounts = computed(() => {
+  const count = (tab: string) => rows.value.filter((r) => (r.tabs || [r.scope]).includes(tab)).length
+  return { PORTAL: count('PORTAL'), ADMIN: count('ADMIN'), CS: count('CS') }
+})
+
+/** 客服分组下同名的「我的客服」要靠这个小标签区分是谁的 */
+function ownerLabel(row: unknown): string {
+  const code = asFeature(row).code
+  if (code.startsWith('USER_')) return '个人'
+  if (code.startsWith('ENT_')) return '企业'
+  return '后台'
+}
+
+/**
+ * 按关键词过滤后重建树。
+ *
+ * 必须递归：现在的层级有三层（用户 → 我的委托 → 提交委托申请、
+ * 企业 → 认证中心 → ...），只处理一层会把孙节点当成"孤儿"平铺到末尾，
+ * 看起来像是挂错了模块。
+ *
+ * 命中子功能时保留父级，否则搜"提交委托申请"会看不到它挂在哪。
+ */
+const treeRows = computed<FeatureRow[]>(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  const match = (r: AdminFeatureVO) => !kw
+    || r.name.toLowerCase().includes(kw)
+    || r.code.toLowerCase().includes(kw)
+    || (r.desc || '').toLowerCase().includes(kw)
+  const source = scopeRows.value
+
+  /** 自身或任一后代命中关键词 */
+  const hit = (r: AdminFeatureVO): boolean =>
+    match(r) || source.some((c) => c.parent === r.code && hit(c))
+
+  const build = (parent: string | null): FeatureRow[] =>
+    source
+      .filter((r) => (r.parent ?? null) === parent && hit(r))
+      .map((r) => {
+        const children = build(r.code)
+        return children.length ? { ...r, children } : { ...r }
+      })
+
+  const out = build(null)
+  // 父级不在当前分组内（客服分组里的「我的客服」就属于这种）：当顶层展示，
+  // 否则开关会"凭空消失"
+  source
+    .filter((r) => r.parent && !source.some((p) => p.code === r.parent) && hit(r))
+    .forEach((r) => {
+      const children = build(r.code)
+      out.push(children.length ? { ...r, children } : { ...r })
+    })
+  // 按服务端清单顺序排（父在前、子在后的自然顺序），否则"孤儿"会被排到父模块前面：
+  // 客服分组里就会变成「客服工作台 → 我的客服」，而不是「用户 → 企业 → 后台」
+  const order = new Map(rows.value.map((r, i) => [r.code, i]))
+  return out.sort((a, b) => (order.get(a.code) ?? 0) - (order.get(b.code) ?? 0))
+})
+
+const stats = computed(() => {
+  const count = (s: FeatureState) => scopeRows.value.filter((r) => r.effectiveState === s).length
+  return { total: scopeRows.value.length, on: count('ON'), readonly: count('READONLY'), off: count('OFF') }
+})
+
+/** 预计恢复日：已过期还没恢复要显眼提示（说明定时任务没跑或被人停过） */
+function etaText(row: unknown): string {
+  const eta = asFeature(row).eta
+  if (!eta) return '—'
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const days = Math.round((new Date(eta + 'T00:00:00').getTime() - today.getTime()) / 86400000)
+  if (days < 0) return `${eta}（已到期）`
+  if (days === 0) return `${eta}（今天）`
+  return `${eta}（${days} 天后）`
+}
+
+function expired(row: unknown): boolean {
+  return !!asFeature(row).eta && etaText(row).includes('已到期')
+}
+
+/** 当前目标状态对应的常用语；启用状态不需要原因 */
+const reasonPresets = computed(() =>
+  form.value.state === 'OFF' ? REASON_PRESETS.OFF
+    : form.value.state === 'READONLY' ? REASON_PRESETS.READONLY
+      : []
+)
+
+const editingChildren = computed(() =>
+  editing.value ? rows.value.filter((r) => r.parent === editing.value!.code) : []
+)
+
+function toggleAll() {
+  allExpanded.value = !allExpanded.value
+}
+
+async function load() {
+  loading.value = true
+  try {
+    rows.value = await fetchAdminFeatures()
+  } catch (e) {
+    ElMessage.error((e as Error).message || '加载功能开关失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+const dialogVisible = ref(false)
+/**
+ * 常用停用/只读原因（v5.97）：运营每次手打同一句话很烦，点一下就填。
+ * 文案会原样出现在用户看到的维护页，所以写成"看得懂的人话"，不用内部术语。
+ */
+const REASON_PRESETS: Record<'OFF' | 'READONLY', string[]> = {
+  OFF: [
+    '功能升级改造中',
+    '系统升级，预计今日内恢复',
+    '数据迁移中，暂不开放',
+    '紧急缺陷修复中',
+    '重大缺陷修复中，恢复时间待定',
+    '按合规要求临时暂停',
+    '等待监管备案，暂不对外开放',
+    '对接系统维护中',
+    '数据核查中，暂停对外服务'
+  ],
+  READONLY: [
+    '功能优化中，暂停写入',
+    '只读维护中，提交入口暂关',
+    '数据校验中，仅可查看',
+    '核对存量数据，暂不接收新提交',
+    '规则调整中，暂不接受提交',
+    '规则确认中，先开放查看',
+    '下游系统升级，暂时无法保存'
+  ]
+}
+
+const editing = ref<AdminFeatureVO | null>(null)
+const form = ref<{ state: FeatureState; reason: string; eta: string }>({ state: 'ON', reason: '', eta: '' })
+
+function openEdit(row: AdminFeatureVO) {
+  editing.value = row
+  form.value = { state: row.state, reason: row.reason || '', eta: row.eta || '' }
+  dialogVisible.value = true
+}
+
+async function submit() {
+  const row = editing.value
+  if (!row) return
+  const next = form.value.state
+  const reason = form.value.reason.trim()
+  if (next !== 'ON' && !reason) {
+    ElMessage.warning('停用或只读时必须填写原因，这句话会展示给用户')
+    return
+  }
+  if (next === row.state) {
+    ElMessage.info('状态没有变化')
+    return
+  }
+  const impact = next === 'OFF'
+    ? `停用后「${row.name}」的入口会直接隐藏，接口也一并拒绝（不只是前端不显示）。`
+    : next === 'READONLY'
+      ? `只读后「${row.name}」入口保留、可以查看，但提交类操作会被拒绝。`
+      : `恢复后「${row.name}」的入口会重新出现，功能立即可用。`
+  try {
+    await ElMessageBox.confirm(impact + ' 确认继续？', '调整功能状态', {
+      type: next === 'ON' ? 'info' : 'warning',
+      confirmButtonText: '确认',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  try {
+    await updateFeature(row.code, {
+      state: next,
+      reason: next === 'ON' ? undefined : reason,
+      eta: next === 'ON' ? null : (form.value.eta || null)
+    })
+    ElMessage.success(`已${STATE_LABELS[next]}：${row.name}`)
+    dialogVisible.value = false
+    // 自己改完立刻刷新前端的开关缓存，否则导航还会按旧状态放行一段时间
+    void loadFeatures(true)
+    await load()
+  } catch (e) {
+    ElMessage.error((e as Error).message || '调整失败')
+  }
+}
+
+/** 应急用：不等定时任务，直接恢复 */
+async function restoreNow(row: FeatureRow) {
+  try {
+    await ElMessageBox.confirm(`立即恢复「${row.name}」？恢复后会清空原因与预计恢复日。`, '恢复功能', {
+      type: 'info', confirmButtonText: '恢复'
+    })
+  } catch {
+    return
+  }
+  try {
+    await updateFeature(row.code, { state: 'ON' })
+    ElMessage.success(`已恢复：${row.name}`)
+    void loadFeatures(true)
+    await load()
+  } catch (e) {
+    ElMessage.error((e as Error).message || '恢复失败')
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="admin-features" v-loading="loading">
+    <div class="page-head ap-page-head">
+      <div>
+        <h2 class="ap-page-title">功能开关</h2>
+        <p class="page-sub">
+          停用 / 只读会立刻在服务端生效；填了「预计恢复」的，到日期由定时任务自动恢复启用。
+        </p>
+      </div>
+      <div class="head-actions">
+        <el-input
+          v-model="keyword"
+          class="search"
+          size="small"
+          placeholder="搜索功能名或功能码"
+          clearable
+        />
+        <el-button size="small" @click="toggleAll">{{ allExpanded ? '全部收起' : '全部展开' }}</el-button>
+        <el-button size="small" @click="load">刷新</el-button>
+      </div>
+    </div>
+
+    <el-tabs v-model="scopeTab" class="scope-tabs">
+      <el-tab-pane :label="`前台功能 · ${tabCounts.PORTAL}`" name="PORTAL" />
+      <el-tab-pane :label="`后台功能 · ${tabCounts.ADMIN}`" name="ADMIN" />
+      <el-tab-pane :label="`客服 · ${tabCounts.CS}`" name="CS" />
+    </el-tabs>
+
+    <div class="stat-row">
+      <div class="stat ap-stat-card">
+        <span class="num">{{ stats.total }}</span>
+        <span class="label">功能总数</span>
+      </div>
+      <div class="stat ap-stat-card">
+        <span class="num ok">{{ stats.on }}</span>
+        <span class="label">启用</span>
+      </div>
+      <div class="stat ap-stat-card">
+        <span class="num warn">{{ stats.readonly }}</span>
+        <span class="label">只读</span>
+      </div>
+      <div class="stat ap-stat-card">
+        <span class="num off">{{ stats.off }}</span>
+        <span class="label">停用</span>
+      </div>
+    </div>
+
+    <div class="ap-card">
+      <el-table
+        :key="scopeTab + (allExpanded ? '-expanded' : '-collapsed')"
+        :data="treeRows"
+        row-key="code"
+        :tree-props="{ children: 'children' }"
+        :default-expand-all="allExpanded"
+        :row-class-name="rowClassName"
+        class="ap-table feature-table"
+        style="width: 100%"
+        @row-click="onRowClick"
+      >
+        <el-table-column label="功能" min-width="300">
+          <template #default="{ row }">
+            <div class="feat">
+              <div class="feat-line">
+                <span class="feat-name" :class="{ 'feat-name--parent': !row.parent }">{{ row.name }}</span>
+                <el-tag v-if="!row.parent" size="small" effect="plain" class="feat-kind">
+                  {{ row.scope === 'ADMIN' ? '独立功能' : '模块' }}
+                </el-tag>
+                <el-tag v-if="row.children?.length" size="small" type="info" effect="plain" class="feat-kind">
+                  {{ row.children.length }} 个子功能
+                </el-tag>
+                <el-tag v-if="row.scope === 'BOTH'" size="small" type="warning" effect="plain" class="feat-kind">
+                  前后台共用
+                </el-tag>
+                <el-tag v-if="scopeTab === 'CS'" size="small" type="info" effect="plain" class="feat-kind">
+                  {{ ownerLabel(row) }}
+                </el-tag>
+              </div>
+              <div class="feat-sub">
+                <span class="feat-desc" :title="row.desc">{{ row.desc }}</span>
+                <span class="feat-code">{{ row.code }}</span>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="范围" width="84" align="center">
+          <template #default="{ row }">
+            <span class="scope">{{ row.scope === 'PORTAL' ? '前台' : row.scope === 'ADMIN' ? '后台' : '共用' }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="状态" width="150" align="center">
+          <template #default="{ row }">
+            <el-tag :type="stateType(row)" size="small" effect="light">{{ stateLabel(row) }}</el-tag>
+            <div v-if="asFeature(row).state !== asFeature(row).effectiveState" class="shadow-tip">
+              实际生效：{{ STATE_LABELS[asFeature(row).effectiveState] }}<br />（父功能已停用）
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="原因" min-width="180">
+          <template #default="{ row }">
+            <el-tooltip v-if="row.reason" :content="row.reason" placement="top" :show-after="300">
+              <span class="reason">{{ row.reason }}</span>
+            </el-tooltip>
+            <span v-else class="cell-sub">—</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="预计恢复" width="150">
+          <template #default="{ row }">
+            <span :class="expired(row) ? 'eta eta--over' : row.eta ? 'eta' : 'cell-sub'">{{ etaText(row) }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="最近调整" width="150">
+          <template #default="{ row }">
+            <div v-if="row.updatedAt" class="updated">
+              {{ row.updatedBy || '—' }}
+              <span class="cell-sub">{{ row.updatedAt }}</span>
+            </div>
+            <span v-else class="cell-sub">—</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" width="150" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openEdit(asFeature(row))">调整</el-button>
+            <el-button
+              v-if="asFeature(row).state !== 'ON'"
+              link
+              type="success"
+              size="small"
+              @click="restoreNow(asFeature(row))"
+            >立即恢复</el-button>
+          </template>
+        </el-table-column>
+
+        <template #empty>
+          <el-empty description="没有匹配的功能" :image-size="80" />
+        </template>
+      </el-table>
+    </div>
+
+    <el-dialog
+      v-model="dialogVisible"
+      :title="editing ? `调整：${editing.name}` : '调整功能状态'"
+      width="560px"
+      align-center
+      class="ap-modal"
+    >
+      <el-form v-if="editing" label-width="92px">
+        <el-form-item label="当前状态">
+          <el-tag :type="STATE_TYPES[editing.state]" size="small" effect="light">
+            {{ STATE_LABELS[editing.state] }}
+          </el-tag>
+        </el-form-item>
+        <el-form-item label="目标状态">
+          <el-radio-group v-model="form.state">
+            <el-radio-button value="ON">启用</el-radio-button>
+            <el-radio-button value="READONLY">只读</el-radio-button>
+            <el-radio-button value="OFF">停用</el-radio-button>
+          </el-radio-group>
+          <div class="state-hint" :class="`state-hint--${form.state.toLowerCase()}`">
+            <b>{{ STATE_HINTS[form.state].title }}</b>
+            <span>{{ STATE_HINTS[form.state].detail }}</span>
+          </div>
+          <el-alert
+            v-if="STATE_HINTS[form.state].warn"
+            type="error"
+            :closable="false"
+            show-icon
+            :title="STATE_HINTS[form.state].warn"
+            class="state-warn"
+          />
+        </el-form-item>
+        <el-form-item v-if="form.state !== 'ON'" label="原因">
+          <el-input
+            v-model="form.reason"
+            type="textarea"
+            :rows="2"
+            maxlength="200"
+            show-word-limit
+            placeholder="会原样展示在用户看到的维护页，例如：报名流程改造中"
+          />
+          <div v-if="reasonPresets.length" class="reason-presets">
+            <span class="preset-label">常用：</span>
+            <el-tag
+              v-for="p in reasonPresets"
+              :key="p"
+              class="preset"
+              size="small"
+              :type="form.reason === p ? 'primary' : 'info'"
+              :effect="form.reason === p ? 'dark' : 'plain'"
+              @click="form.reason = p"
+            >{{ p }}</el-tag>
+          </div>
+        </el-form-item>
+        <el-form-item v-if="form.state !== 'ON'" label="预计恢复">
+          <div class="eta-row">
+            <el-date-picker v-model="form.eta" type="date" value-format="YYYY-MM-DD" placeholder="可不填" />
+            <span class="eta-hint">填了就到日期自动恢复，不填则一直保持到手动调整</span>
+          </div>
+        </el-form-item>
+        <el-form-item v-if="editingChildren.length" label="影响范围">
+          <span class="impact">
+            该模块下有 {{ editingChildren.length }} 个子功能，父级停用后它们的入口会一并隐藏
+            （子功能自身状态不变，恢复父级后按各自状态生效）。
+          </span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submit">确认调整</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.admin-features {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ap-text-secondary);
+  line-height: 1.6;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search {
+  width: 200px;
+}
+
+.scope-tabs {
+  margin-bottom: -4px;
+}
+
+:deep(.scope-tabs .el-tabs__header) {
+  margin: 0;
+}
+
+:deep(.scope-tabs .el-tabs__nav-wrap::after) {
+  display: none;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat .num {
+  color: var(--ap-text-primary);
+}
+
+.stat .num.ok { color: #16a34a; }
+.stat .num.warn { color: #d97706; }
+.stat .num.off { color: #dc2626; }
+
+.feat-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.feat-name {
+  font-size: 13px;
+  color: var(--ap-text-primary);
+}
+
+.feat-name--parent {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.feat-kind {
+  transform: scale(0.92);
+}
+
+.feat-desc {
+  font-size: 12px;
+  color: var(--ap-text-secondary);
+  line-height: 1.6;
+}
+
+.feat-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.feat-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.feat-code {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: #c0c4cc;
+  letter-spacing: 0.3px;
+}
+
+.scope {
+  font-size: 12px;
+  color: var(--ap-text-secondary);
+}
+
+.reason-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.preset-label {
+  font-size: 12px;
+  color: var(--ap-text-secondary);
+}
+
+.reason-presets .preset {
+  cursor: pointer;
+}
+
+.reason {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.shadow-tip {
+  font-size: 11px;
+  color: #b45309;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.eta {
+  font-size: 12px;
+  color: var(--ap-text-secondary);
+}
+
+.eta--over {
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.updated {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cell-sub {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.eta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eta-hint {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.impact {
+  font-size: 13px;
+  color: var(--ap-text-secondary);
+  line-height: 1.6;
+}
+
+/* 目标状态的实时说明：让运营在点"确认"之前就知道会发生什么 */
+.state-hint {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.state-hint b {
+  flex: 0 0 auto;
+  font-size: 13px;
+}
+
+.state-hint--on {
+  background: #f0f9eb;
+  color: #4d7c3a;
+}
+
+.state-hint--readonly {
+  background: #fdf6ec;
+  color: #a06a1f;
+}
+
+.state-hint--off {
+  background: #f4f4f5;
+  color: #6b7280;
+}
+
+/* 停用的额外警示：贴在说明下方，不占满整行会显得像正文 */
+.state-warn {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* 树形展开箭头默认独占一行（我们的单元格是块级三行结构），改成同行左对齐 */
+:deep(.feature-table .el-table__cell .cell) {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+:deep(.feature-table .el-table__indent),
+:deep(.feature-table .el-table__expand-icon) {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+:deep(.feature-table .feat) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 树形展开箭头默认独占一行（我们的单元格是块级三行结构），改成同行左对齐 */
+:deep(.feature-table .el-table__cell .cell) {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+:deep(.feature-table .el-table__indent),
+:deep(.feature-table .el-table__expand-icon) {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+:deep(.feature-table .feat) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 父行整行可点：给手型，提示"点哪里都能展开" */
+:deep(.feature-table .row-expandable) {
+  cursor: pointer;
+}
+
+/* 父行给一层极浅底色，扫表时父子层次更清楚 */
+:deep(.feature-table .el-table__row--level-0 > td) {
+  background: #fbfcfe;
+}
+</style>

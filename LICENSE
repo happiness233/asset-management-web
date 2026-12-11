@@ -1,0 +1,44 @@
+Non-Commercial Learning License
+个人学习非商业许可
+
+Copyright (c) 2026 happiness
+All rights reserved / 保留所有权利
+
+---
+
+## 中文
+
+本项目（「资产处置平台」，以下简称"本项目"）是作者的个人练习作品，**不是商业产品**。
+
+### 允许
+
+- 阅读、学习本项目的源码与文档；
+- Fork 后在**个人学习、技术研究**范围内修改和运行；
+- 在非商业的技术分享、教学材料中引用部分实现思路，但需注明来源并保留本许可文件。
+
+### 禁止
+
+- **任何商业用途**，包括但不限于：企业内部生产系统、对外收费服务、商业项目交付、
+  以本项目为基础提供的咨询或外包服务；
+- 去掉本许可声明后二次分发；
+- 将本项目用于真实的资产处置、司法拍卖、实名认证等业务场景（此类业务需要特定资质与合规审查）。
+
+### 免责
+
+- 本项目按「现状」（AS IS）提供，不附带任何明示或暗示的担保；
+- 演示数据全部为虚构，与任何真实资产、法院公告、企业或个人无关；
+- 作者不对使用本项目产生的任何直接或间接损失负责。
+
+如需商业授权，请联系作者。
+
+---
+
+## English (summary)
+
+This project is a **personal learning exercise, not a commercial product**.
+
+- **Permitted:** reading, studying, forking and modifying for personal learning or non-commercial research, with this license retained.
+- **Prohibited:** any commercial use (internal production systems, paid services, commercial delivery, consulting), redistribution without this notice, or use in real asset-disposal / judicial-auction / identity-verification businesses.
+- **No warranty.** All demo data is fictional.
+
+For commercial licensing, please contact the author.

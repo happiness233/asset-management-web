@@ -1,0 +1,167 @@
+# ===================================================================
+#  资产处置平台后端 · 主配置
+#  敏感信息一律通过环境变量注入，默认值仅用于本地开发
+# ===================================================================
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+  # 前端为 SPA，404 交给前端路由处理（生产环境静态资源由 Nginx 托管）
+
+spring:
+  application:
+    name: asset-platform-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # 本项目鉴权完全走 JWT（SecurityConfig 已关闭表单登录与 Basic），
+  # 不需要 Spring Security 的默认内存用户；不排除的话启动会生成随机密码并留下一个隐式账号。
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: true
+
+# ---------------- MyBatis-Plus ----------------
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.asset.**.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ---------------- 接口文档 ----------------
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+
+# ---------------- 业务自定义配置 ----------------
+app:
+  # JWT
+  jwt:
+    # 生产环境必须通过环境变量覆盖（HS256 至少 32 字节）
+    secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LWtleS1mb3ItYXNzZXQtcGxhdGZvcm0tMzJieXRlcy1taW4=}
+    # token 有效期（分钟）
+    expire-minutes: 720
+    header: Authorization
+    prefix: "Bearer "
+  # 文件上传
+  upload:
+    # 本地存储根目录
+    path: ${UPLOAD_PATH:G:/资产管理网/upload}
+    # 对外访问前缀
+    url-prefix: /files
+    allowed-extensions: jpg,jpeg,png,webp,gif,pdf,doc,docx,xls,xlsx
+    max-size-mb: ${UPLOAD_MAX_SIZE_MB:5}
+    # 材料链接签名：开启后 /files/** 必须带 exp + sig（有效期 ttl-minutes）
+    # 关掉即回到「UUID 不可猜 + 只在详情下发」的旧口径，便于灰度回滚
+    signed-url:
+      enabled: ${FILE_SIGNED_URL_ENABLED:true}
+      ttl-minutes: ${FILE_SIGNED_URL_TTL:30}
+    # 缩略图：图片上传后按长边缩放成 JPEG，卡片与抽屉预览不再拉 2MB 原图。
+    # 存放在 `<upload.path>/thumb/` 下，访问前缀 `/files/t/**`；原图地址完全不变。
+    thumb-max-px: ${UPLOAD_THUMB_MAX_PX:640}
+  # ---------------- 上传内容扫描 ----------------
+  # 默认只跑启发式（可执行头 / PDF 脚本 / Office 宏 / 图片马），不依赖外部进程。
+  # 生产建议打开 ClamAV 并设 fail-closed=true（引擎挂了就拒绝上传，而不是放行）。
+  scan:
+    clamav:
+      enabled: ${SCAN_CLAMAV_ENABLED:false}
+      host: ${SCAN_CLAMAV_HOST:127.0.0.1}
+      port: ${SCAN_CLAMAV_PORT:3310}
+      timeout-ms: ${SCAN_CLAMAV_TIMEOUT_MS:3000}
+      fail-closed: ${SCAN_CLAMAV_FAIL_CLOSED:false}
+  # ---------------- 缓存（验证码 / 频控 / 空闲计时 / 任务锁） ----------------
+  # memory：单机，默认；redis：多实例共享。Redis 实现是自带的极简 RESP 客户端，
+  # 不依赖 spring-boot-starter-data-redis（离线环境里只有 Boot 2.6 版，和 Boot 3 不兼容）。
+  cache:
+    mode: ${CACHE_MODE:memory}
+    key-prefix: ${CACHE_KEY_PREFIX:asset:}
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout-ms: ${REDIS_TIMEOUT_MS:1000}
+  # 跨域
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  # ---------------- 客服工单 ----------------
+  # 首次响应 SLA（小时）：超时提醒挂定时任务，工单本身不自动关闭
+  cs:
+    sla-hours: ${CS_SLA_HOURS:24}
+  # ---------------- 短信验证码（预留通道） ----------------
+  # 本期**默认关闭**：前端把短信入口锁住并显示 disabled-reason。
+  # 接入真实通信服务商只需改下面几项（或对应环境变量），业务代码与前端都不用动：
+  #   SMS_ENABLED=true
+  #   SMS_ENDPOINT=https://短信网关地址
+  #   SMS_TOKEN=通道令牌
+  # 网关协议见 HttpSmsSender：POST JSON {phone, code, scene, sign, expireMinutes}
+  sms:
+    enabled: ${SMS_ENABLED:false}
+    provider: ${SMS_PROVIDER:generic-http}
+    endpoint: ${SMS_ENDPOINT:}
+    token: ${SMS_TOKEN:}
+    sign: ${SMS_SIGN:资产处置平台}
+    timeout-ms: ${SMS_TIMEOUT_MS:5000}
+    # 验证码有效期（分钟）与重发冷却（秒）
+    code-minutes: ${SMS_CODE_MINUTES:5}
+    resend-seconds: ${SMS_RESEND_SECONDS:60}
+    # 同手机号 24 小时内的发送上限，防刷短信费
+    daily-limit: ${SMS_DAILY_LIMIT:10}
+    disabled-reason: ${SMS_DISABLED_REASON:短信通道尚未接入通信服务商，验证码暂无法下发}
+  # ---------------- 审计日志 ----------------
+  # 日志会无限增长，允许系统管理员按截止时间清理；但最近 N 天**不允许清**，
+  # 否则"刚出事就把那几天记录删掉"是内部人最容易想到的掩盖手段。
+  audit:
+    min-retention-days: ${AUDIT_MIN_RETENTION_DAYS:7}
+  # ---------------- 定时清理 ----------------
+  # 所有 job 都幂等（条件更新 / 软删除 / 已推送打标），多实例重复执行不会产生脏数据；
+  # 但正式多实例部署建议只在一个节点开启，或换分布式锁（避免重复发站内信）。
+  jobs:
+    enabled: ${JOBS_ENABLED:true}
+    cron: "${JOBS_CRON:0 */5 * * * *}"
+    # 单项开关：某个 job 出问题时可单独停掉，不必关掉整台调度
+    consignment-expired: ${JOB_CONSIGNMENT_EXPIRED:true}
+    trash-expired: ${JOB_TRASH_EXPIRED:true}
+    lock-expired: ${JOB_LOCK_EXPIRED:true}
+    permission-expired: ${JOB_PERMISSION_EXPIRED:true}
+    auction-reminder: ${JOB_AUCTION_REMINDER:true}
+    orphan-files: ${JOB_ORPHAN_FILES:true}
+    # 功能开关「预计恢复日」到点自动恢复启用
+    feature-restore: ${JOB_FEATURE_RESTORE:true}
+    # 孤儿文件至少要存在这么久才删，避免误删「刚写盘、元数据未提交」的上传
+    orphan-file-age-hours: ${JOB_ORPHAN_AGE_HOURS:24}
+    # 回收站保留天数
+    trash-retention-days: ${TRASH_RETENTION_DAYS:30}
+
+# ---------------- 日志 ----------------
+logging:
+  level:
+    root: info
+    com.asset: debug
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

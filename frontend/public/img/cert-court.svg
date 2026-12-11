@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420">
+  <rect width="600" height="420" fill="#f1f5f9"/>
+  <rect x="28" y="28" width="544" height="364" fill="#fff" stroke="#334155" stroke-width="2" rx="4"/>
+  <text x="300" y="86" text-anchor="middle" font-family="serif" font-size="30" font-weight="bold" fill="#0f172a">执 行 裁 定 书</text>
+  <text x="300" y="116" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#64748b">（演示用示意图 · 非真实法律文书）</text>
+  <line x1="70" y1="136" x2="530" y2="136" stroke="#94a3b8" stroke-width="1.5"/>
+  <g font-family="sans-serif" font-size="15" fill="#1e293b">
+    <text x="70" y="172">案　　号：（2026）浙 0106 执 1234 号</text>
+    <text x="70" y="206">申请执行人：某商业银行股份有限公司杭州分行</text>
+    <text x="70" y="240">被 执 行 人：某置业有限公司</text>
+    <text x="70" y="274">标的物：南京市鼓楼区中山北路 305 号商业楼</text>
+    <text x="70" y="308">评估价：3200 万元　起拍价：2800 万元</text>
+  </g>
+  <text x="70" y="352" font-family="sans-serif" font-size="14" fill="#475569">
+    本院依法查封上述不动产，现予以网络司法拍卖。
+  </text>
+  <text x="470" y="378" text-anchor="middle" font-family="serif" font-size="14" fill="#334155">××人民法院（章）</text>
+</svg>

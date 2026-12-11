@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  资产处置平台 · 本地 Maven 配置
+  命令行用法（离线构建，仅用本地已缓存依赖）：
+    mvn.cmd -s G:\资产管理网\.mvn\settings.xml -o clean package
+  需要引入新依赖时，去掉 -o 联网执行一次，之后再回到 -o 离线构建。
+  注意：默认使用 ${user.home}/.m2/repository 作为本地仓库；若 Maven 未加入 PATH，
+        可用 IDEA 内置 Maven，或自行安装后执行同一命令。
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+    <!-- 本地仓库：默认用户主目录（与 mvn 内置默认一致，无需写死绝对路径） -->
+    <localRepository>${user.home}/.m2/repository</localRepository>
+
+    <!--
+      镜像说明：
+      本机 ~/.m2 缓存中的构件全部标记为来自 central，若在此配置镜像（如阿里云），
+      仓库 ID 会变化，导致离线模式（-o）下判定为「来源不一致」而拒绝使用缓存，构建失败。
+      因此此处默认不配置镜像。首次联网下载依赖若很慢，可临时启用下面这段，下载完成后再注释掉。
+
+      <mirrors>
+        <mirror>
+          <id>central</id>
+          <name>Aliyun Maven Central Mirror</name>
+          <url>https://maven.aliyun.com/repository/public</url>
+          <mirrorOf>central</mirrorOf>
+        </mirror>
+      </mirrors>
+    -->
+
+    <profiles>
+        <profile>
+            <id>jdk17</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+                <jdk>17</jdk>
+            </activation>
+            <properties>
+                <maven.compiler.source>17</maven.compiler.source>
+                <maven.compiler.target>17</maven.compiler.target>
+                <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+            </properties>
+        </profile>
+    </profiles>
+</settings>
