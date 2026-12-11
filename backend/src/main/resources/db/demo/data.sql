@@ -117,15 +117,15 @@ INSERT IGNORE INTO `sys_user`
      'ENTERPRISE', 'ENTERPRISE', 'APPROVED', 'NONE',     NULL, '91330100MA2KLM321N', 'LEGACY-V03', 1);
 
 -- 演示只读账号：首页「项目性质说明」弹窗给出的账号，用于**浏览**后台各模块。
--- read_only=1 → 所有写接口 403（AdminPermissionInterceptor），只能看不能改；
--- 权限只给审核 / 资产 / 线索 / 客服四个模块，**不含**管理员治理与功能开关。
--- 系统管理员（SYSTEM）账号不对外提供。
+-- read_only=1 → 所有写接口 403（AdminPermissionInterceptor），敏感读也 403（FeatureSwitchInterceptor）；
+-- 权限覆盖 业务办理 + 账号治理（不含管理员/复核）+ 系统运维（日志/功能开关），
+-- **刻意不给 ADMIN**：管理员列表、敏感复核、区划数据都挂在它上面，给了会暴露系统管理员账号。
 INSERT IGNORE INTO `sys_user`
 (`username`, `password`, `nickname`, `role`, `user_type`, `admin_role`,
  `permissions_json`, `status`, `mfa_enabled`, `read_only`)
 VALUES ('demo_viewer', '$2a$10$.JPodBrWcOfTe5e2JHsN0O80oJUcEUuPXsngv5vZ/70QZw.hXOeoa',
         '演示只读账号', 'ADMIN', 'PERSONAL', 'ADMIN',
-        '["REVIEW","ASSET","LEAD","SERVICE"]', 1, 0, 1);
+        '["REVIEW","ASSET","LEAD","SERVICE","AUCTION","USER","ENTERPRISE","INVITE","LOG","FEATURE"]', 1, 0, 1);
 
 -- -------------------------------------------------------------------
 -- 5.1 个人实名认证记录（与上方 identity_status 对应）
