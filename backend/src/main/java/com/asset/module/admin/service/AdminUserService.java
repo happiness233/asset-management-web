@@ -71,6 +71,7 @@ public class AdminUserService {
     private final JdbcTemplate jdbc;
     private final LoginLogService loginLogService;
     private final AdminOperationLogger operationLogger;
+    private final DeniedAuditLogger deniedAudit;
 
     public AdminUserService(SysUserMapper userMapper,
                             ListingMapper listingMapper,
@@ -80,7 +81,8 @@ public class AdminUserService {
                             AdminListingService listingService,
                             JdbcTemplate jdbc,
                             LoginLogService loginLogService,
-                            AdminOperationLogger operationLogger) {
+                            AdminOperationLogger operationLogger,
+                            DeniedAuditLogger deniedAudit) {
         this.userMapper = userMapper;
         this.listingMapper = listingMapper;
         this.messageMapper = messageMapper;
@@ -90,6 +92,7 @@ public class AdminUserService {
         this.jdbc = jdbc;
         this.loginLogService = loginLogService;
         this.operationLogger = operationLogger;
+        this.deniedAudit = deniedAudit;
     }
 
     // ------------------------------------------------------------------
@@ -320,17 +323,27 @@ public class AdminUserService {
         SysUser u = requireManageable(id);
         IdentityVerify identity = identityMapper.selectOne(
                 Wrappers.<IdentityVerify>lambdaQuery().eq(IdentityVerify::getUserId, id));
-        // 详情才给脱敏身份证与证件材料：审核抽屉/详情页要看"是不是本人"，列表不需要
+        // 详情才给脱敏身份证与证件材料：审核抽屉/详情页要看"是不是本人"，列表不需要。
+        // 只读账号例外：账号详情里的业务数据（意向/收藏/登录）照常给，但证件照/执照/授权书不下发——
+        // 否则演示账号能从详情接口拿到材料地址，绕开 identities/{id}/sensitive 的敏感读管控。
+        AdminPrincipal actor = AuthContext.get();
+        boolean noMaterial = actor != null && actor.readOnly();
         AdminUserVO vo = toVOList(List.of(u),
                 identity == null ? Map.of() : Map.of(id, identity.getIdCardMasked()),
-                u.getIdCardFrontUrl() == null ? Map.of() : Map.of(id, u.getIdCardFrontUrl()),
-                u.getIdCardBackUrl() == null ? Map.of() : Map.of(id, u.getIdCardBackUrl()),
-                u.getLicenseUrl() == null ? Map.of() : Map.of(id, u.getLicenseUrl()),
-                u.getAuthLetterUrl() == null ? Map.of() : Map.of(id, u.getAuthLetterUrl())).get(0);
-        // 材料查看留痕：详情里带证件照/营业执照/授权书地址，谁打开过必须可查
-        operationLogger.logMaterialView(AuthContext.get(), "账号",
-                "账号 @" + (u.getUsername() == null ? String.valueOf(id) : u.getUsername()),
-                materialKinds(u));
+                noMaterial || u.getIdCardFrontUrl() == null ? Map.of() : Map.of(id, u.getIdCardFrontUrl()),
+                noMaterial || u.getIdCardBackUrl() == null ? Map.of() : Map.of(id, u.getIdCardBackUrl()),
+                noMaterial || u.getLicenseUrl() == null ? Map.of() : Map.of(id, u.getLicenseUrl()),
+                noMaterial || u.getAuthLetterUrl() == null ? Map.of() : Map.of(id, u.getAuthLetterUrl())).get(0);
+        // 材料查看留痕：只有真正下发材料时才记；只读账号拿不到材料，不记"已查看"的成功日志
+        if (!noMaterial) {
+            operationLogger.logMaterialView(actor, "账号",
+                    "账号 @" + (u.getUsername() == null ? String.valueOf(id) : u.getUsername()),
+                    materialKinds(u));
+        } else {
+            deniedAudit.deny(actor, null, "VIEW_MATERIAL", "材料查看", "查看证件照 / 营业执照",
+                    "当前账号为只读权限，不能查看审核材料",
+                    "账号 @" + (u.getUsername() == null ? String.valueOf(id) : u.getUsername()));
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("account", vo);
         result.put("leads", leadService.myLeads(id));

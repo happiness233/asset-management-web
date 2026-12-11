@@ -746,6 +746,9 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
 
             <!-- 审核材料：没有材料就没法判断，必须展示 -->
             <h3 class="sec-title">实名认证材料</h3>
+            <el-alert v-if="userStore.isReadOnly" type="warning" :closable="false" show-icon
+                      class="material-readonly-tip" title="只读账号不展示证件照与证明材料"
+                      description="服务端已拦截材料下发；如需核对材料请用有审核权限的非只读账号。" />
             <el-descriptions :column="1" border size="small" class="material-desc">
               <el-descriptions-item label="姓名">
                 <b>{{ current.realName || '未提交' }}</b>
@@ -1109,6 +1112,12 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
 </template>
 
 <style scoped>
+
+/* 只读账号材料提示：放在材料标题下，明确"为什么看不到证件照" */
+.material-readonly-tip {
+  margin: 6px 0 10px;
+}
+
 .pending-chip {
   margin-right: 2px;
 }

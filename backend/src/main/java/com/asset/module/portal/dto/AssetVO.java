@@ -77,11 +77,16 @@ public record AssetVO(
      */
     public static AssetVO fromAdmin(Asset a, ObjectMapper json) {
         AssetVO base = from(a, json);
+        // 只读账号（演示用）不下发权属证明材料：这是审核材料，不是资产展示字段。
+        // 在 VO 构造处统一收口，审核列表、详情、法拍关联等所有后台路径一并生效。
+        com.asset.security.AdminPrincipal actor = com.asset.security.AuthContext.get();
+        boolean noDocs = actor != null && actor.readOnly();
         return new AssetVO(base.id(), base.assetCode(), base.name(), base.category(), base.region(),
                 base.provinceCode(), base.cityCode(), base.districtCode(), base.regionPath(),
                 base.address(), base.area(), base.floorInfo(), base.yearBuilt(), base.orientation(),
                 base.structure(), base.ownerName(), base.coverUrl(), base.images(),
-                parseImages(a.getAttachments(), json), base.description(), base.status());
+                noDocs ? java.util.List.of() : parseImages(a.getAttachments(), json),
+                base.description(), base.status());
     }
 
     /** 张** / 某某单位：只保留首字，长度 1 时直接返回 */

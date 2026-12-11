@@ -66,6 +66,23 @@ public final class FeatureCatalog {
     public static final Set<String> SENSITIVE_READ = Set.of("ADMIN_REVEAL");
 
     /**
+     * 「下发敏感材料」的 GET 接口（v5.106）：证件照、营业执照、授权委托书、权属证明的图片地址。
+     *
+     * <p>与 {@link #SENSITIVE_READ} 的区别：那一组按**功能码**识别（命中规则即敏感），
+     * 这一组按**路径**识别——因为这些接口本来的开关是审核 / 用户管理，跟「查看明文」不是一回事。
+     * 只读账号不该借"审核"之名拿到证件照；这些路径单独收口，不影响原开关语义。
+     *
+     * <p>顺序有关：先用 GET 精确匹配，避免 `/api/admin/listings/review` 被通配规则误判。
+     */
+    public static final String[][] SENSITIVE_MATERIAL_GETS = {
+            {"GET", "/api/admin/identities/*"}           // 实名审核抽屉：证件正反面（唯一入口，整个接口就是取材料）
+    };
+
+    // 说明：账号详情 / 资产审核队列也带材料，但还返回业务数据（意向、收藏、资产状态），
+    // 只读账号仍需要看。这几处**不整体 403**，而是在 Service 层把材料字段置空，
+    // 判断依据是 AuthContext.get().readOnly()，无需在 FeatureCatalog 登记路径。
+
+    /**
      * 角色相关功能：同一批页面个人与企业都进，但**各自有独立开关**。
      *
      * <p>为什么不做成"一个开关共用"：共用一个的话，运营想只停企业认证中心时做不到，

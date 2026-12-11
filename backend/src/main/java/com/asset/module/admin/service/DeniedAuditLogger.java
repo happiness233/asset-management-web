@@ -45,11 +45,22 @@ public class DeniedAuditLogger {
      */
     public void deny(AdminPrincipal actor, HttpServletRequest request,
                      String operationType, String module, String action, String reason) {
+        deny(actor, request, operationType, module, action, reason, null);
+    }
+
+    /**
+     * 同上，但允许业务层指定对象名——Service 层拿不到 HttpServletRequest，
+     * 只有业务对象名（如「账号 @zhangsan」），用它填 target_name 比留空可查。
+     */
+    public void deny(AdminPrincipal actor, HttpServletRequest request,
+                     String operationType, String module, String action, String reason,
+                     String targetOverride) {
         if (actor == null || !actor.readOnly()) return;
         try {
             String method = request == null ? "" : request.getMethod();
             String path = request == null ? "" : request.getRequestURI();
-            String target = (method + " " + path).trim();
+            String target = targetOverride != null && !targetOverride.isBlank()
+                    ? targetOverride : (method + " " + path).trim();
             String detail = "只读账号尝试" + action + "，被服务端拒绝：" + reason;
             jdbcTemplate.update(
                     "INSERT INTO sys_operation_log (user_id, username, operator_role, module,"

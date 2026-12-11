@@ -213,8 +213,10 @@ public class AdminListingService {
                 .filter(vo -> vo.asset() != null && vo.asset().ownershipDocs() != null
                         && !vo.asset().ownershipDocs().isEmpty())
                 .count();
-        if (withDocs > 0) {
-            operationLogger.logMaterialView(AuthContext.get(), "资产", "审核队列",
+        AdminPrincipal actor = AuthContext.get();
+        // 只读账号的 VO 里权属材料已被 AssetVO.fromAdmin 置空，没真正下发，不记「已查看」
+        if (withDocs > 0 && (actor == null || !actor.readOnly())) {
+            operationLogger.logMaterialView(actor, "资产", "审核队列",
                     "权属证明（" + withDocs + " 条）");
         }
         return rows;
@@ -767,9 +769,11 @@ public class AdminListingService {
     public AdminListingVO byId(Long id) {
         Listing row = require(id);
         AdminListingVO vo = toVOList(List.of(row)).get(0);
+        AdminPrincipal actor = AuthContext.get();
         if (vo.asset() != null && vo.asset().ownershipDocs() != null
-                && !vo.asset().ownershipDocs().isEmpty()) {
-            operationLogger.logMaterialView(AuthContext.get(), "资产",
+                && !vo.asset().ownershipDocs().isEmpty()
+                && (actor == null || !actor.readOnly())) {
+            operationLogger.logMaterialView(actor, "资产",
                     vo.title() == null ? String.valueOf(id) : vo.title(), "权属证明");
         }
         return vo;

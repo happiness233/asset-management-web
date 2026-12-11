@@ -46,6 +46,16 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
         String method = request.getMethod();
         if (path == null || !path.startsWith("/api/")) return true;
 
+        // 下发敏感材料的 GET（证件照 / 营业执照 / 权属证明）先按路径拦，
+        // 必须早于 rule 匹配与 code == null 的提前返回——这些接口的开关是「审核 / 用户管理」，
+        // 有的根本没配规则，走不到后面的敏感读判断。不改 rule→code 映射，避免带偏开关语义。
+        AdminPrincipal principal = AuthContext.get();
+        if (principal != null && principal.readOnly() && isSensitiveMaterialGet(method, path)) {
+            String reason = "当前账号为只读权限，不能查看审核材料";
+            deniedAudit.deny(principal, request, "VIEW_MATERIAL", "材料查看", "查看证件照 / 权属证明", reason);
+            return rejectReadOnly(response);
+        }
+
         String code = null;
         for (FeatureCatalog.Rule rule : FeatureCatalog.RULES) {
             boolean methodOk = "*".equals(rule.method()) || rule.method().equalsIgnoreCase(method);
@@ -56,7 +66,6 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
         }
         if (code == null) return true;
 
-        AdminPrincipal principal = AuthContext.get();
         // 角色相关功能（认证中心 / 我的客服 / 账号资料）：规则里写的是个人码，
         // 企业账号在这里换成企业码，两边的开关互不影响。
         code = FeatureCatalog.forRole(code, principal == null ? null : principal.userType());
@@ -131,6 +140,15 @@ public class FeatureSwitchInterceptor implements HandlerInterceptor {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write(body.toString());
+        return false;
+    }
+
+    /** 是否命中「下发敏感材料」的 GET（按 FeatureCatalog 登记的路径表） */
+    private boolean isSensitiveMaterialGet(String method, String path) {
+        if (!"GET".equalsIgnoreCase(method)) return false;
+        for (String[] entry : FeatureCatalog.SENSITIVE_MATERIAL_GETS) {
+            if (matcher.match(entry[1], path)) return true;
+        }
         return false;
     }
 

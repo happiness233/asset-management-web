@@ -15,7 +15,7 @@ import {
 import TypeTag from '@/components/TypeTag.vue'
 import { onMockDataChange } from '@/api'
 import { featureLock } from '@/utils/features'
-import { withReadOnly } from '@/utils/readonly'
+import { withReadOnly, useReadOnly } from '@/utils/readonly'
 
 const loading = ref(true)
 const rows = ref<ListingVO[]>([])
@@ -76,6 +76,8 @@ function openReview(row: unknown) {
 
 /** 功能开关：资产审核被停用/只读时，通过/驳回都要锁住；账号只读时同样锁住 */
 const reviewLock = computed(() => withReadOnly(featureLock('ADMIN_REVIEW')))
+/** 只读账号：服务端不下发权属证明材料，页面给明确说明而不是显示「未上传」 */
+const ro = useReadOnly()
 
 async function onApprove() {
   if (!current.value) return
@@ -324,6 +326,9 @@ onUnmounted(onMockDataChange(load))
 
         <!-- 权属证明材料：审核的核心依据 -->
         <h3 class="sec-title">权属证明材料</h3>
+        <el-alert v-if="ro.isReadOnly" type="warning" :closable="false" show-icon
+                  class="material-readonly-tip" title="只读账号不展示权属证明材料"
+                  description="服务端已拦截材料下发；如需核对材料请用有审核权限的非只读账号。" />
         <div v-if="previewList(current.asset.ownershipDocs).length" class="docs">
           <el-image
             v-for="(doc, i) in previewList(current.asset.ownershipDocs)"
@@ -403,6 +408,12 @@ onUnmounted(onMockDataChange(load))
 </template>
 
 <style scoped>
+
+/* 只读账号材料提示：放在材料标题下，明确"为什么看不到证件照" */
+.material-readonly-tip {
+  margin: 6px 0 10px;
+}
+
 .asset-review {
   display: flex;
   flex-direction: column;
