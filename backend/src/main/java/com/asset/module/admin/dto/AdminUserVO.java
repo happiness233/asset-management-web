@@ -8,8 +8,9 @@ import java.time.LocalDateTime;
  * <p>字段名与前端 {@code AccountRow} 一一对应——两个页面共用同一个表格组件与筛选条，
  * 分开定义两套 VO 只会让"用户有、企业没有"的字段在两边漂移。
  *
- * <p>敏感信息口径：身份证号只给**脱敏值**，证件照地址只在详情接口返回（列表不下发），
- * 与审核中心、实名审核保持一致。
+ * <p>敏感信息口径：身份证号只给**脱敏值**，手机号同样只给脱敏值（列表与详情都不下发完整号，
+ * 完整号一律走 `/api/admin/identities/{id}/sensitive`——那里有确认、审计与只读拦截）；
+ * 证件照地址只在详情接口返回（列表不下发），与审核中心、实名审核保持一致。
  */
 public record AdminUserVO(
         Long id,
@@ -17,6 +18,7 @@ public record AdminUserVO(
         /** 展示名：个人取昵称，企业取单位名称 */
         String displayName,
         String realName,
+        /** 手机号（前 3 后 4，中间四星），完整号只走敏感读接口 */
         String phone,
         String role,
         String userType,

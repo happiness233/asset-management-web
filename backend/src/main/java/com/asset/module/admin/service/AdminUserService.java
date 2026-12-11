@@ -261,6 +261,16 @@ public class AdminUserService {
         return String.join(",", java.util.Collections.nCopies(n, "?"));
     }
 
+    /**
+     * 列表与详情都不下发完整手机号：前端只做展示，完整值必须走敏感读接口
+     * （那里有二次确认、只读拦截、功能开关与 REVEAL 审计）。
+     * 对已经脱敏过的值保持幂等，避免误用造成 138****0989 再被截一次。
+     */
+    private static String maskPhone(String phone) {
+        if (phone == null || phone.length() < 7) return phone;
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
+    }
+
     private AdminUserVO toVO(SysUser u, long leadCount, long publishedCount, long favoriteCount,
                              String enterpriseRejectReason, String idCardMasked,
                              String idCardFrontUrl, String idCardBackUrl,
@@ -279,7 +289,7 @@ public class AdminUserService {
             daysLeft = Math.max(0, CANCEL_COOLING_DAYS - passed);
         }
         return new AdminUserVO(
-                u.getId(), u.getUsername(), displayName, u.getRealName(), u.getPhone(),
+                u.getId(), u.getUsername(), displayName, u.getRealName(), maskPhone(u.getPhone()),
                 u.getRole(), u.getUserType(), status,
                 u.getBanReason(), u.getBannedAt(),
                 u.getDeleteReason(), u.getDeletedAt(), u.getCreatedAt(),
