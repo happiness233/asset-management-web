@@ -53,7 +53,7 @@ export {
  */
 import { API_BASE_URL } from '@/utils/api-mode'
 import { request } from '@/utils/request'
-import { getStoredUser, getToken } from '@/utils/auth-storage'
+import { getStoredUser } from '@/utils/auth-storage'
 import {
   applyMyState, markFavorite, markReminder, overviewFromState, resetMyState,
   myState, type MyStateSnapshot, type MyOverview
@@ -373,6 +373,14 @@ export function login(username: string, password: string): Promise<LoginResult> 
       method: 'post',
       data: { username, password }
     })
+}
+
+/**
+ * 退出登录：调 POST /api/auth/logout，服务端写 Set-Cookie Max-Age=0 清掉 httpOnly Cookie。
+ * 静默失败即可——即便网络异常，本地快照也会被 userStore.logout() 清掉。
+ */
+export function logoutCookie(): Promise<void> {
+  return request<void>({ url: '/auth/logout', method: 'post' }).catch(() => undefined)
 }
 
 /**
@@ -2485,7 +2493,7 @@ export function getSecurityPolicy(): SecurityPolicy {
 export async function fetchSecurityPolicy(): Promise<SecurityPolicy> {
   // 没有 token 就不发请求：本函数会在登录流程里被调用，早于 token 落库时请求必然 401，
   // 而 401 拦截器会清登录态 + 整页跳登录页（会把刚登录成功的会话打掉）
-  if (!getToken()) return getSecurityPolicy()
+  if (!getStoredUser()) return getSecurityPolicy()
   const data = await request<Partial<SecurityPolicy>>({
     url: '/admin/security-policy',
     method: 'get'

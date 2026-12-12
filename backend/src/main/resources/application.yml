@@ -68,6 +68,12 @@ app:
     expire-minutes: 720
     header: Authorization
     prefix: "Bearer "
+  # 登录态 Cookie：httpOnly，JS 读不到凭证，XSS 无法窃取
+  auth-cookie:
+    # 本地 dev 用 http；生产 HTTPS 必须设 AUTH_COOKIE_SECURE=true
+    secure: ${AUTH_COOKIE_SECURE:false}
+    # Lax 挡跨站 POST 携带（CSRF 第一道防线）
+    same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
   # 文件上传
   upload:
     # 本地存储根目录

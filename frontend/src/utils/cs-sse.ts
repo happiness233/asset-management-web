@@ -8,7 +8,7 @@
  * 服务端事件只带 metadata（type / ticketId / at），正文一律回 REST 详情读取——
  * 前端不要在这里解析或渲染消息内容。
  */
-import { getToken, clearAuth } from '@/utils/auth-storage'
+import { getStoredUser, clearAuth } from '@/utils/auth-storage'
 import { API_BASE_URL } from '@/utils/api-mode'
 import { getAdminViewMode } from '@/utils/admin-mode'
 
@@ -35,15 +35,14 @@ export function connectCsSse(options: CsSseOptions): () => void {
   let refreshTimer: number | undefined
   let attempt = 0
 
-  const enabled = () => (options.enabled ? options.enabled() : true) && !!getToken()
+  const enabled = () => (options.enabled ? options.enabled() : true) && !!getStoredUser()
 
   async function connect() {
     if (stopped || !enabled()) return
     controller = new AbortController()
     try {
       const headers: Record<string, string> = { Accept: 'text/event-stream' }
-      const token = getToken()
-      if (token) headers.Authorization = `Bearer ${token}`
+      // 鉴权走 httpOnly Cookie（credentials: 'same-origin' 自动携带），无需手动注入 token
       if (options.scope === 'admin' && getAdminViewMode() === 'MANAGEMENT') {
         headers['X-Admin-Mode'] = 'MANAGEMENT'
       }

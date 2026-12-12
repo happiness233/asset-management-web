@@ -165,6 +165,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private String resolveToken(HttpServletRequest request) {
+        // 优先 httpOnly Cookie（浏览器自动携带，JS 读不到，XSS 无法窃取）；
+        // 读不到再回退 Authorization Header（E2E 脚本与旧客户端走这条）。
+        // 两条通道并存，保证迁移期任何时刻都能回退，且测试脚本无需改动。
+        String fromCookie = AuthCookie.read(request);
+        if (fromCookie != null) return fromCookie;
         String header = request.getHeader("Authorization");
         if (header == null) return null;
         String prefix = "Bearer ";

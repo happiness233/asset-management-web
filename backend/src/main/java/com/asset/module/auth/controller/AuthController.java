@@ -12,9 +12,11 @@ import com.asset.module.auth.dto.UserVO;
 import com.asset.module.auth.service.AuthService;
 import com.asset.security.AuthContext;
 import com.asset.security.AdminPrincipal;
+import com.asset.security.AuthCookie;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,25 +40,32 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthCookie authCookie;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthCookie authCookie) {
         this.authService = authService;
+        this.authCookie = authCookie;
     }
 
-    @Operation(summary = "登录", description = "账号密码登录，成功后返回 JWT 与账号信息")
+    @Operation(summary = "登录", description = "账号密码登录，成功后返回账号信息并下发 httpOnly Cookie")
     @PostMapping("/login")
-    public R<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return R.ok(authService.login(
+    public R<LoginResponse> login(@Valid @RequestBody LoginRequest request,
+                                  HttpServletRequest http, HttpServletResponse response) {
+        LoginResponse result = authService.login(
                 request.getUsername(),
                 request.getPassword(),
                 clientIp(http),
-                http.getHeader("User-Agent")));
+                http.getHeader("User-Agent"));
+        authCookie.write(response, result.token());
+        return R.ok(result);
     }
 
-    @Operation(summary = "注册", description = "个人自助注册 / 企业凭邀请码注册，成功后直接返回 token")
+    @Operation(summary = "注册", description = "个人自助注册 / 企业凭邀请码注册，成功后下发 httpOnly Cookie")
     @PostMapping("/register")
-    public R<LoginResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
-        return R.ok(authService.register(request));
+    public R<LoginResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response) {
+        LoginResponse result = authService.register(request);
+        authCookie.write(response, result.token());
+        return R.ok(result);
     }
 
     @Operation(summary = "图形验证码", description = "返回图片（data URL）与一次性 id，答案只在服务端")
@@ -104,15 +113,15 @@ public class AuthController {
     }
 
     /**
-     * 退出登录。
+     * 退出登录：写同名 Cookie 覆盖为 Max-Age=0，让浏览器立即删除凭证。
      *
-     * <p>JWT 无状态，服务端没有会话可销毁——真正的失效靠前端丢弃 token。
-     * 保留该接口是为了：① 前端统一调用、不必判断当前是哪种鉴权模式；
-     * ② 将来若引入 token 黑名单 / token_version，直接在这里实现，前端无需改动。
+     * <p>管理员会话的服务端吊销仍由前端单独调 {@code /api/admin/sessions/logout} 完成。
+     * 这里只负责清浏览器侧凭证；JWT 本身无状态，清掉 Cookie 后即无法再自动携带。
      */
     @Operation(summary = "退出登录")
     @PostMapping("/logout")
-    public R<Void> logout() {
+    public R<Void> logout(HttpServletResponse response) {
+        authCookie.clear(response);
         return R.ok();
     }
 

@@ -44,7 +44,7 @@
 
 ## 二、技术栈
 
-**后端**：Java 17 · Spring Boot 3.2.4 · Spring Security + JWT · MyBatis-Plus 3.5.5 · MySQL 8.4 · springdoc-openapi · Maven
+**后端**：Java 17 · Spring Boot 3.2.4 · Spring Security + JWT（凭证走 httpOnly Cookie，JS 不可读） · MyBatis-Plus 3.5.5 · MySQL 8.4 · springdoc-openapi · Maven
 **前端**：Vue 3 · TypeScript · Vite 5 · Pinia · Vue Router · Element Plus · Axios
 **形态**：前后端分离，模块化单体（`asset` / `listing` / `lead` / `auction` / `system` 分包）
 

@@ -4,6 +4,7 @@ import com.asset.common.api.R;
 import com.asset.module.session.service.AdminSessionService;
 import com.asset.security.AdminPermission;
 import com.asset.security.AuthContext;
+import com.asset.security.AuthCookie;
 import com.asset.security.RequirePermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -62,6 +63,9 @@ public class AdminSessionController {
     }
 
     private String tokenOf(HttpServletRequest request) {
+        // 优先 httpOnly Cookie（浏览器自动携带），回退 Authorization Header（E2E 脚本）
+        String fromCookie = AuthCookie.read(request);
+        if (fromCookie != null) return fromCookie;
         String header = request.getHeader("Authorization");
         if (header == null) return null;
         String prefix = "Bearer ";

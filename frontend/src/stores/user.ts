@@ -2,21 +2,22 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import {
   login as loginApi, fetchCurrentUser, setCurrentOperator,
-  revokeCurrentSession, fetchSecurityPolicy,
+  revokeCurrentSession, fetchSecurityPolicy, logoutCookie,
   type LoginResult, type SysUser
 } from '@/api'
 import { clearDemoStorage } from '@/utils/api-mode'
 import {
-  getToken, getStoredUser, setToken, setStoredUser, clearAuth, clearLegacyAuth
+  getStoredUser, setStoredUser, clearAuth, clearLegacyAuth
 } from '@/utils/auth-storage'
 
 /**
- * 用户状态（登录信息存 sessionStorage：**按标签页隔离**，详见 utils/auth-storage.ts）
+ * 用户状态（v5.110：凭证在 httpOnly Cookie，这里只存用户快照，详见 utils/auth-storage.ts）
  *
- * 为什么要按标签页隔离：
- *   之前用 localStorage，同源所有标签页共享，导致「一个标签页当普通用户、
- *   另一个标签页当管理员」互相顶号 —— 刷新一下就被重定向到对方首页。
- *   现在每个标签页各自持有登录态，可以同时开「用户 + 管理员」两个窗口对照验证。
+ * 快照存 localStorage（同源标签页共享）：配合 Cookie 全局共享，新开标签页 /
+ * 刷新 / 重开浏览器都能自动恢复登录态；不再支持「一个标签页普通用户、
+ * 另一个标签页管理员」——Cookie 本身也无法按标签页隔离。
+ *
+ * isLogin 以用户快照为准，最终身份由服务端 /me 校验（401 会清快照并跳登录页）。
  *
  * 角色说明：
  *   USER        普通用户 —— 浏览、收藏、提交意向
@@ -31,11 +32,10 @@ import {
 clearLegacyAuth()
 
 export const useUserStore = defineStore('user', () => {
-  const token = ref<string>(getToken() || '')
   const user = ref<SysUser | null>(getStoredUser<SysUser>())
   setCurrentOperator(user.value)
 
-  const isLogin = computed(() => !!token.value)
+  const isLogin = computed(() => !!user.value)
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
   /** 高级管理员（SYSTEM / SUPER）：可进入管理员治理、敏感信息免确认、系统管理菜单 */
   const isSuperAdmin = computed(() =>
@@ -89,11 +89,9 @@ export const useUserStore = defineStore('user', () => {
     return res
   }
 
-  /** 直接写入登录态（注册成功后自动登录） */
+  /** 直接写入登录态（注册成功后自动登录）；token 由服务端 Cookie 承载，这里只存用户快照 */
   function setLoginState(res: LoginResult) {
-    token.value = res.token
     user.value = res.user
-    setToken(res.token)
     setStoredUser(res.user)
     setCurrentOperator(res.user)
   }
@@ -113,7 +111,7 @@ export const useUserStore = defineStore('user', () => {
    * 这里主动向服务端 GET /api/auth/me 要一次最新数据并覆盖本地。
    */
   async function refreshProfile(): Promise<SysUser | null> {
-    if (!token.value || !user.value) return null
+    if (!user.value) return null
     try {
       const fresh = await fetchCurrentUser()
       user.value = fresh
@@ -126,17 +124,18 @@ export const useUserStore = defineStore('user', () => {
   }
 
   function logout() {
-    // 调 POST /admin/sessions/logout 吊销服务端会话（按 token 哈希标记 revoked）。
-    // 不 await，避免拖慢退出动作。
+    // ① 清 httpOnly Cookie：调 POST /api/auth/logout（服务端写 Max-Age=0）
+    // ② 吊销管理员服务端会话（按 token 哈希标记 revoked）
+    // 都不 await，避免拖慢退出动作
+    logoutCookie()
     revokeCurrentSession()
-    token.value = ''
     user.value = null
     setCurrentOperator(null)
     clearAuth()
   }
 
   return {
-    token, user, isLogin, isAdmin, isSuperAdmin, isSystemAdmin, isEnterprise, isReadOnly, canPublish,
+    user, isLogin, isAdmin, isSuperAdmin, isSystemAdmin, isEnterprise, isReadOnly, canPublish,
     enterpriseStatus, displayName, roleLabel,
     login, setLoginState, patchUser, refreshProfile, logout
   }

@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
 import type { ApiResult } from '@/types/api'
-import { getToken, clearAuth } from '@/utils/auth-storage'
+import { clearAuth } from '@/utils/auth-storage'
 import { API_BASE_URL } from '@/utils/api-mode'
 import { getAdminViewMode } from '@/utils/admin-mode'
 import { invalidateFeatures } from '@/utils/features'
@@ -10,11 +10,9 @@ import { getMfaDeviceToken } from '@/utils/mfa-device'
 /**
  * Axios 统一封装
  * - baseURL：开发期由 vite proxy 转发到后端，生产期由 Nginx 同域反代
- * - 请求拦截：自动注入 JWT
+ * - 鉴权：token 由服务端 httpOnly Cookie 承载，withCredentials 让浏览器自动带上；
+ *   JS 不碰 token（防 XSS 窃取），这里不再注入 Authorization 头
  * - 响应拦截：统一处理 code / 401 / 网络错误
- *
- * token 的读写统一走 utils/auth-storage（sessionStorage，按标签页隔离），
- * 这里只做转发，避免两处存储逻辑不一致。
  */
 
 export { getToken, setToken, clearToken } from '@/utils/auth-storage'
@@ -22,16 +20,14 @@ export { getToken, setToken, clearToken } from '@/utils/auth-storage'
 const service: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 20000,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json;charset=utf-8' }
 })
 
 // ---------------- 请求拦截 ----------------
 service.interceptors.request.use(
   (config) => {
-    const token = getToken()
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
+    // 鉴权走 httpOnly Cookie（withCredentials 自动携带），不再手动注入 Authorization。
     // 系统管理员的「治理模式 / 管理模式」要告诉服务端，否则前端放开了按钮、
     // 后端仍按治理模式拒绝，用户只会看到一片 403。
     // 注意：不带这个头时服务端一律按**治理模式**判定（失败闭合）。
