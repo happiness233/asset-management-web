@@ -19,8 +19,8 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
   register, checkUsername, checkPhone, checkInviteCode,
   generateImageCaptcha, verifyImageCaptcha, type ImageCaptcha,
-  fetchSmsChannel, sendSmsCode, type SmsChannel,
-  type UserType
+  fetchSmsChannel, sendSmsCode, passwordPolicyError, getSecurityPolicy,
+  type SmsChannel, type UserType
 } from '@/api'
 import { useUserStore } from '@/stores/user'
 
@@ -118,6 +118,35 @@ function validateConfirm(_r: unknown, value: string, callback: (e?: Error) => vo
   callback()
 }
 
+/**
+ * 密码强度：按服务端策略逐项打分，给用户实时反馈。
+ * 与 passwordPolicyError / PasswordRules.assertStrong 同一套口径，避免指示器说"强"但提交被拒。
+ * 4 项各 1 分：达标长度、字母+数字、特殊字符、长度≥12 或大小写混合。
+ */
+const passwordStrength = computed(() => {
+  const pwd = form.value.password || ''
+  const policy = getSecurityPolicy()
+  if (!pwd) return { score: 0, label: '', level: '', checks: [] as { ok: boolean; text: string }[] }
+
+  const checks = [
+    { ok: pwd.length >= policy.passwordMinLength, text: `至少 ${policy.passwordMinLength} 位` },
+    { ok: /[A-Za-z]/.test(pwd) && /\d/.test(pwd), text: '含字母与数字' },
+    { ok: /[^A-Za-z0-9]/.test(pwd), text: '含特殊字符' },
+    { ok: pwd.length >= 12 || (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd)), text: '12 位以上或大小写混合' }
+  ]
+  const score = checks.filter((c) => c.ok).length
+  const level = score <= 1 ? 'weak' : score === 2 ? 'fair' : score === 3 ? 'good' : 'strong'
+  const label = { weak: '弱', fair: '一般', good: '强', strong: '很强' }[level]
+  return { score, label, level, checks }
+})
+
+/** 密码强度校验：与服务端策略一致的最小长度/复杂度/禁弱口令 */
+function validatePasswordStrong(_r: unknown, value: string, callback: (e?: Error) => void) {
+  const err = passwordPolicyError(value)
+  if (err) return callback(new Error(err))
+  callback()
+}
+
 /** 真实姓名：仅个人用户必填 */
 function validateRealName(_r: unknown, value: string, callback: (e?: Error) => void) {
   if (isEnt.value) return callback()
@@ -209,11 +238,8 @@ const isEnt = computed(() => form.value.userType === 'ENTERPRISE')
 const rules = computed<FormRules>(() => ({
   username: [{ validator: validateUsername, trigger: 'blur' }],
   phone: [{ validator: validatePhone, trigger: 'blur' }],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 20, message: '密码长度 6-20 位', trigger: 'blur' },
-    { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/, message: '密码需同时包含字母和数字', trigger: 'blur' }
-  ],
+  // 密码规则走服务端策略（passwordPolicyError），与改密/重置一致，不再硬编码 6-20 位
+  password: [{ validator: validatePasswordStrong, trigger: 'blur' }],
   confirmPassword: [{ validator: validateConfirm, trigger: 'blur' }],
   // 注意：必填校验一律交给自定义 validator，不要再加 required: true，
   // 否则两项同时存在会导致标签前的必填星号错位
@@ -450,13 +476,36 @@ onMounted(() => {
             </el-form-item>
 
             <el-form-item label="密码" prop="password">
-              <el-input
-                v-model="form.password"
-                type="password"
-                size="large"
-                show-password
-                placeholder="6-20 位，需包含字母和数字"
-              />
+              <div class="password-field">
+                <el-input
+                  v-model="form.password"
+                  type="password"
+                  size="large"
+                  show-password
+                  placeholder="至少 8 位，含字母、数字与特殊字符"
+                />
+                <div v-if="form.password" class="strength-meter">
+                  <div class="strength-bars">
+                    <span
+                      v-for="i in 4"
+                      :key="i"
+                      class="strength-bar"
+                      :class="[passwordStrength.level, { filled: i <= passwordStrength.score }]"
+                    />
+                  </div>
+                  <span class="strength-label" :class="passwordStrength.level">
+                    强度：{{ passwordStrength.label }}
+                  </span>
+                </div>
+                <div v-if="form.password" class="strength-tips">
+                  <span
+                    v-for="c in passwordStrength.checks"
+                    :key="c.text"
+                    :class="c.ok ? 'ok' : 'pending'"
+                  >{{ c.ok ? '✓' : '○' }} {{ c.text }}</span>
+                  <span v-if="!passwordPolicyError(form.password)" class="ok">✓ 可以用来注册</span>
+                </div>
+              </div>
             </el-form-item>
 
             <el-form-item label="确认密码" prop="confirmPassword">
@@ -596,6 +645,57 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* 密码强度指示 */
+.password-field {
+  width: 100%;
+}
+
+.strength-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.strength-bars {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+
+.strength-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: #e2e8f0;
+  transition: background 0.2s;
+}
+
+.strength-bar.filled.weak { background: #ef4444; }
+.strength-bar.filled.fair { background: #f59e0b; }
+.strength-bar.filled.good { background: #10b981; }
+.strength-bar.filled.strong { background: #059669; }
+
+.strength-label {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.strength-label.weak { color: #ef4444; }
+.strength-label.fair { color: #f59e0b; }
+.strength-label.good { color: #10b981; }
+.strength-label.strong { color: #059669; }
+
+.strength-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.strength-tips .ok { color: #059669; }
+.strength-tips .pending { color: #94a3b8; }
+
 .reg {
   min-height: 100vh;
   display: flex;

@@ -1,6 +1,7 @@
 package com.asset.module.auth.service;
 
 import com.asset.common.exception.BusinessException;
+import com.asset.common.util.PasswordRules;
 import com.asset.module.auth.captcha.CaptchaService;
 import com.asset.module.auth.dto.AvailableVO;
 import com.asset.module.auth.dto.CaptchaVO;
@@ -64,10 +65,6 @@ public class AuthService {
 
     private static final int DEFAULT_MAX_FAILED = 5;
     private static final int DEFAULT_LOCK_MINUTES = 10;
-
-    /** 注册密码规则：与注册页提示保持一致（6-20 位、同时含字母与数字） */
-    private static final int REGISTER_PWD_MIN = 6;
-    private static final int REGISTER_PWD_MAX = 20;
 
     private final SysUserMapper userMapper;
     private final SecurityPolicyMapper policyMapper;
@@ -355,7 +352,14 @@ public class AuthService {
 
         String username = req.username().trim();
         String phone = req.phone().trim();
-        assertRegisterPassword(req.password());
+        // 注册密码规则与改密/重置统一走 PasswordRules（策略事实源）：
+        // 读 sys_security_policy 的最小长度与复杂度要求 + 禁弱口令
+        SecurityPolicy policy = loadPolicy();
+        PasswordRules.assertStrong(
+                req.password(),
+                policy == null ? null : policy.getPasswordMinLength(),
+                policy == null || policy.getRequireComplexity() == null
+                        ? null : policy.getRequireComplexity() == 1);
 
         String captchaError = captchaService.check(req.captchaId(), req.captchaCode());
         if (captchaError != null) {
@@ -440,18 +444,6 @@ public class AuthService {
                 user.getId(), user.getUsername(), user.getRole(), user.getAdminRole(),
                 user.getTokenVersion());
         return new LoginResponse(token, toUserVO(user));
-    }
-
-    private void assertRegisterPassword(String password) {
-        if (password == null || password.isBlank()) {
-            throw BusinessException.badRequest("请输入密码");
-        }
-        if (password.length() < REGISTER_PWD_MIN || password.length() > REGISTER_PWD_MAX) {
-            throw BusinessException.badRequest("密码长度 6-20 位");
-        }
-        if (!password.matches(".*[A-Za-z].*") || !password.matches(".*\\d.*")) {
-            throw BusinessException.badRequest("密码需同时包含字母和数字");
-        }
     }
 
     /**
