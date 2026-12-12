@@ -147,13 +147,6 @@ function validatePasswordStrong(_r: unknown, value: string, callback: (e?: Error
   callback()
 }
 
-/** 真实姓名：仅个人用户必填 */
-function validateRealName(_r: unknown, value: string, callback: (e?: Error) => void) {
-  if (isEnt.value) return callback()
-  if (!value || !value.trim()) return callback(new Error('请输入真实姓名'))
-  callback()
-}
-
 /** 单位名称：仅企业用户必填 */
 function validateCompany(_r: unknown, value: string, callback: (e?: Error) => void) {
   if (!isEnt.value) return callback()
@@ -243,7 +236,7 @@ const rules = computed<FormRules>(() => ({
   confirmPassword: [{ validator: validateConfirm, trigger: 'blur' }],
   // 注意：必填校验一律交给自定义 validator，不要再加 required: true，
   // 否则两项同时存在会导致标签前的必填星号错位
-  realName: [{ validator: validateRealName, trigger: 'blur' }],
+  // realName 选填（有独立实名认证流程），不设校验规则
   company: [{ validator: validateCompany, trigger: 'blur' }],
   inviteCode: isEnt.value ? [{ validator: validateInviteCode, trigger: 'blur' }] : [],
   captchaCode: [{ validator: validateCaptcha, trigger: 'blur' }]
@@ -443,8 +436,8 @@ onMounted(() => {
               <el-input v-model="form.company" size="large" placeholder="营业执照上的单位全称" />
             </el-form-item>
 
-            <el-form-item v-if="!isEnt" label="真实姓名" prop="realName">
-              <el-input v-model="form.realName" size="large" placeholder="用于意向对接时的身份确认" />
+            <el-form-item v-if="!isEnt" label="真实姓名（选填）" prop="realName">
+              <el-input v-model="form.realName" size="large" placeholder="可稍后在认证中心完成实名认证" />
             </el-form-item>
 
             <el-form-item v-if="isEnt" label="平台邀请码" prop="inviteCode">
