@@ -42,7 +42,7 @@ withDefaults(defineProps<{
 <style scoped>
 .empty-state {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 42px 20px; text-align: center; gap: 6px;
+  width: 100%; padding: 42px 20px; text-align: center; gap: 6px;
 }
 .empty-state.compact { padding: 24px 16px; }
 .es-icon {

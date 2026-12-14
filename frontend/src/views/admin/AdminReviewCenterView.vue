@@ -203,7 +203,7 @@ onUnmounted(() => { stop?.() })
         </div>
       </div>
 
-      <el-table v-if="loading || rows.length" v-loading="loading" :data="rows" stripe class="ap-table" style="width: 100%">
+      <el-table v-loading="loading" :data="rows" stripe class="ap-table" style="width: 100%">
         <el-table-column label="审核对象" min-width="240">
           <template #default="{ row }">
             <div class="obj-title">{{ row.title }}</div>

@@ -32,8 +32,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -189,9 +189,9 @@ public class AuctionService {
     private void ensureSessionsForForeclosureListings() {
         List<Listing> listings = listingMapper.selectList(Wrappers.<Listing>lambdaQuery()
                 .eq(Listing::getPublishType, "FORECLOSURE"));
-        List<Long> withSession = sessionMapper.selectList(
-                        Wrappers.<AuctionSession>lambdaQuery().select(AuctionSession::getListingId))
-                .stream().map(AuctionSession::getListingId).filter(Objects::nonNull).distinct().toList();
+        // 用含软删的查询：撤回作废后 listing 仍有历史场次，绝不能自动补建新场次，
+        // 否则用户删除后卡片又冒出来，看起来像"删除无效"。
+        List<Long> withSession = sessionMapper.selectAllListingIds();
         for (Listing l : listings) {
             if (withSession.contains(l.getId())) continue;
             if (l.getStartPrice() == null || l.getSignupStart() == null
@@ -507,11 +507,15 @@ public class AuctionService {
         if (r == null || !"WITHDRAWN".equals(r.getOutcome())) {
             throw BusinessException.badRequest("只有法院裁定「撤回」的场次可以删除；流拍请重新开拍，成交记录不可删除");
         }
+        // 法院撤回裁定意味着整个标的结束：同 listing 的所有轮次一并作废，
+        // 避免删掉最新轮后旧轮次（如更早的流拍）又被聚合列表露出来，看着像"删除无效"。
+        String deleteReason = notBlank(reason) ? reason.trim() : "法院撤回";
         sessionMapper.update(null, Wrappers.<AuctionSession>lambdaUpdate()
-                .eq(AuctionSession::getId, sessionId)
+                .eq(AuctionSession::getListingId, s.getListingId())
+                .eq(AuctionSession::getDeleted, 0)
                 .set(AuctionSession::getDeleted, 1)
                 .set(AuctionSession::getDeletedAt, LocalDateTime.now())
-                .set(AuctionSession::getDeleteReason, notBlank(reason) ? reason.trim() : "法院撤回"));
+                .set(AuctionSession::getDeleteReason, deleteReason));
         operationLogger.entry(AuthContext.get(), "法拍", AuditActions.DELETE_AUCTION)
                 .target(AuditTarget.AUCTION_SESSION, sessionLabel(s))
                 .detail("作废场次（法院裁定撤回）"

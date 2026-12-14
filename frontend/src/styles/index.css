@@ -543,3 +543,9 @@ a {
     padding: 14px;
   }
 }
+
+/* 表格空态：让 #empty 插槽内的统一空态在表格内水平居中 */
+.el-table__empty-block .empty-state {
+  width: 100%;
+  margin: 0 auto;
+}

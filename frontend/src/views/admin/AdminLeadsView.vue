@@ -353,34 +353,6 @@ onUnmounted(onMockDataChange(() => {
     />
 
     <!-- 顶部统计 -->
-    <div class="stats ap-stat-row">
-      <button class="stat" :class="{ active: query.onlyPending }" @click="query.onlyPending = !query.onlyPending; onSearch()">
-        <span class="num warn">{{ stats.pending }}</span>
-        <span class="label">待跟进线索</span>
-        <span class="hint">点此只看有待跟进的标的</span>
-      </button>
-      <div class="stat ap-stat-card">
-        <span class="num">{{ stats.todayNew }}</span>
-        <span class="label">今日新增</span>
-        <span class="hint">24 小时内首次联系效果最好</span>
-      </div>
-      <div class="stat">
-        <span class="num">{{ stats.following }}</span>
-        <span class="label">跟进中</span>
-        <span class="hint">已联系、待推进</span>
-      </div>
-      <div class="stat">
-        <span class="num ok">{{ stats.deal }}</span>
-        <span class="label">已成交</span>
-        <span class="hint">成交即锁定资产</span>
-      </div>
-      <div class="stat">
-        <span class="num">{{ stats.groups }}</span>
-        <span class="label">有线索的标的</span>
-        <span class="hint">线索总数 {{ stats.total }} 条</span>
-      </div>
-    </div>
-
     <!-- 筛选 -->
     <FilterBar @search="onSearch" @reset="onReset">
       <template #extra>
