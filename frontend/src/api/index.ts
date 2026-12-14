@@ -4219,9 +4219,24 @@ export function fetchPortalFeatures(): Promise<PortalFeatureVO[]> {
     return request<PortalFeatureVO[]>({ url: '/portal/features', method: 'get' })
 }
 
+/** 站点维护状态（独立于功能开关） */
+export interface MaintenanceVO {
+  enabled: boolean
+  reason?: string | null
+  eta?: string | null
+}
+
 /** 站点维护态（匿名可读）：维护中时前端据此直接进全屏维护页 */
-export function fetchMaintenance(): Promise<PortalFeatureVO> {
-  return request<PortalFeatureVO>({ url: '/portal/maintenance', method: 'get' })
+export function fetchMaintenance(): Promise<MaintenanceVO> {
+  return request<MaintenanceVO>({ url: '/portal/maintenance', method: 'get' })
+}
+
+/** 后台：读取 / 设置站点维护（独立于功能开关的 ON/OFF 语义） */
+export function fetchAdminMaintenance(): Promise<MaintenanceVO> {
+  return request<MaintenanceVO>({ url: '/admin/maintenance', method: 'get' })
+}
+export function updateAdminMaintenance(data: MaintenanceVO): Promise<void> {
+  return request<void>({ url: '/admin/maintenance', method: 'put', data })
 }
 
 export function fetchAdminFeatures(): Promise<AdminFeatureVO[]> {

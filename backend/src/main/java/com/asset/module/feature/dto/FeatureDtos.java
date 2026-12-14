@@ -24,6 +24,12 @@ public final class FeatureDtos {
     /** 前台只拿得到"能不能用 + 为什么不能用" */
     public record PortalFeatureVO(String code, String state, String reason, LocalDate eta) {}
 
+    // ---- 站点维护：独立于功能开关，避免"ON=维护中"与通用"ON=启用"语义混淆 ----
+    /** 维护状态：enabled=true 表示全站维护中 */
+    public record MaintenanceVO(boolean enabled, String reason, LocalDate eta) {}
+    /** 后台设置维护：开启必须填原因；eta 可空 */
+    public record MaintenanceUpdateRequest(boolean enabled, String reason, LocalDate eta) {}
+
     private FeatureDtos() {
     }
 }

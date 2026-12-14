@@ -11,7 +11,11 @@
  */
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { fetchAdminFeatures, updateFeature, type AdminFeatureVO, type FeatureState } from '@/api'
+import {
+  fetchAdminFeatures, updateFeature,
+  fetchAdminMaintenance, updateAdminMaintenance,
+  type AdminFeatureVO, type FeatureState, type MaintenanceVO
+} from '@/api'
 import { loadFeatures } from '@/utils/features'
 import { useReadOnly } from '@/utils/readonly'
 import PageHeader from '@/components/PageHeader.vue'
@@ -201,11 +205,70 @@ function toggleAll() {
 async function load() {
   loading.value = true
   try {
-    rows.value = await fetchAdminFeatures()
+    const [featureRows, mt] = await Promise.all([fetchAdminFeatures(), fetchAdminMaintenance()])
+    rows.value = featureRows
+    maintenance.value = mt
   } catch (e) {
     ElMessage.error((e as Error).message || '加载功能开关失败')
   } finally {
     loading.value = false
+  }
+}
+
+// ---- 站点维护：独立配置，措辞与功能开关分开 ----
+const maintenance = ref<MaintenanceVO>({ enabled: false, reason: null, eta: null })
+const maintenanceSaving = ref(false)
+
+async function onToggleMaintenance(raw: string | number | boolean) {
+  const val = raw === true || raw === 'true'
+  if (ro.disabled) return
+  if (val) {
+    // 开启要填原因；用弹窗让运营写清楚
+    try {
+      const { value } = await ElMessageBox.prompt(
+        '开启后全站访客将看到维护页。请填写维护原因（会展示给用户）：',
+        '开启站点维护',
+        { inputPlaceholder: '如：系统升级维护，预计 1 小时', inputValidator: (v) => (v && v.trim() ? true : '请填写维护原因'), confirmButtonText: '开启维护' }
+      )
+      maintenanceSaving.value = true
+      await updateAdminMaintenance({ enabled: true, reason: value, eta: maintenance.value.eta })
+      maintenance.value.enabled = true
+      maintenance.value.reason = value
+      ElMessage.success('站点维护已开启')
+    } catch (e) {
+      if (e !== 'cancel' && e !== 'close') ElMessage.error((e as Error).message || '开启失败')
+    } finally {
+      maintenanceSaving.value = false
+    }
+    return
+  }
+  // 关闭：确认即可，原因由服务端清空
+  try {
+    await ElMessageBox.confirm('关闭站点维护，访客将恢复正常访问。确认关闭？', '关闭站点维护', { type: 'warning' })
+    maintenanceSaving.value = true
+    await updateAdminMaintenance({ enabled: false, reason: null, eta: null })
+    maintenance.value = { enabled: false, reason: null, eta: null }
+    ElMessage.success('站点维护已关闭')
+  } catch (e) {
+    if (e !== 'cancel' && e !== 'close') ElMessage.error((e as Error).message || '关闭失败')
+  } finally {
+    maintenanceSaving.value = false
+  }
+}
+
+/** 维护页上的预计恢复日：单独改，不影响启用状态 */
+async function onMaintenanceEta(val: string | number | null) {
+  if (ro.disabled || !maintenance.value.enabled) return
+  const eta = val ? String(val).slice(0, 10) : null
+  try {
+    maintenanceSaving.value = true
+    await updateAdminMaintenance({ enabled: true, reason: maintenance.value.reason || '', eta })
+    maintenance.value.eta = eta
+    ElMessage.success('预计恢复已更新')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '更新失败')
+  } finally {
+    maintenanceSaving.value = false
   }
 }
 
@@ -329,6 +392,33 @@ onMounted(load)
         <el-button size="small" @click="load">刷新</el-button>
       </template>
     </PageHeader>
+
+    <!-- 站点维护：独立配置，措辞与功能开关分开（开启=维护中，不是"停用某功能"） -->
+    <div class="maint-card ap-card">
+      <div class="maint-head">
+        <div>
+          <h3 class="maint-title">站点维护</h3>
+          <p class="maint-desc">开启后全站访客看到维护页，系统管理员仍可登录后台关闭。与下方功能开关相互独立。</p>
+        </div>
+        <el-switch
+          :model-value="maintenance.enabled"
+          :disabled="ro.disabled || maintenanceSaving"
+          active-text="维护中" inactive-text="正常开放"
+          @change="onToggleMaintenance"
+        />
+      </div>
+      <div v-if="maintenance.enabled" class="maint-detail">
+        <div class="maint-row"><span class="maint-label">维护原因</span><span>{{ maintenance.reason || '—' }}</span></div>
+        <div class="maint-row">
+          <span class="maint-label">预计恢复</span>
+          <el-date-picker
+            :model-value="maintenance.eta || null" type="date" value-format="YYYY-MM-DD"
+            placeholder="选填" size="small" style="width: 150px"
+            :disabled="ro.disabled || maintenanceSaving" @change="onMaintenanceEta"
+          />
+        </div>
+      </div>
+    </div>
 
     <el-tabs v-model="scopeTab" class="scope-tabs">
       <el-tab-pane :label="`前台功能 · ${tabCounts.PORTAL}`" name="PORTAL" />
@@ -535,6 +625,15 @@ onMounted(load)
   flex-direction: column;
   gap: 14px;
 }
+
+/* 站点维护独立卡片：措辞与功能开关分开 */
+.maint-card { padding: 18px 20px; }
+.maint-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.maint-title { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.maint-desc { margin: 0; font-size: 12px; color: var(--ap-text-secondary); line-height: 1.6; }
+.maint-detail { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--ap-border); }
+.maint-row { display: flex; align-items: center; gap: 12px; font-size: 13px; margin-bottom: 8px; }
+.maint-label { flex: 0 0 64px; color: var(--ap-text-secondary); }
 
 .page-head {
   display: flex;

@@ -24,9 +24,12 @@ import java.util.List;
 public class PortalFeatureController {
 
     private final FeatureSwitchService service;
+    private final com.asset.module.feature.service.MaintenanceService maintenance;
 
-    public PortalFeatureController(FeatureSwitchService service) {
+    public PortalFeatureController(FeatureSwitchService service,
+                                   com.asset.module.feature.service.MaintenanceService maintenance) {
         this.service = service;
+        this.maintenance = maintenance;
     }
 
     @Operation(summary = "不可用的前台功能")
@@ -43,13 +46,12 @@ public class PortalFeatureController {
      */
     @Operation(summary = "站点维护状态")
     @GetMapping("/maintenance")
-    public R<FeatureDtos.PortalFeatureVO> maintenance() {
-        var row = service.maintenanceRow();
-        String reason = row == null ? null : row.getReason();
-        java.time.LocalDate eta = row == null ? null : row.getEta();
-        return R.ok(new FeatureDtos.PortalFeatureVO(
-                "SITE_MAINTENANCE",
-                service.inMaintenance() ? "ON" : "OFF",
-                reason, eta));
+    public R<FeatureDtos.MaintenanceVO> maintenance() {
+        // 两种触发：独立维护设置开启，或父级「站点准入」被停用
+        if (maintenance.enabled()) return R.ok(maintenance.state());
+        if (service.accessClosed()) {
+            return R.ok(maintenance.stateWithAccess(service.accessCloseRow()));
+        }
+        return R.ok(maintenance.state());
     }
 }

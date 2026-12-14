@@ -130,26 +130,18 @@ public class FeatureSwitchService {
     }
 
     /**
-     * 站点是否处于维护态。
+     * 父级「站点准入」停用是否导致全站维护。
      *
-     * <p>维护页开关 {@code SITE_MAINTENANCE} 用 **ON = 维护中**（与常规"OFF=停用"相反，
-     * 因为它本身就是"开启维护"这个动作）；父级「站点准入」被停用也等价于全站维护。
-     * 原因取维护开关自身填写的说明，没填则退回父级的。
+     * <p>站点维护本身是独立配置（见 MaintenanceService），不归这里管；这里只负责
+     * 通用功能开关里"总闸被关"这一种维护触发。
      */
-    public boolean inMaintenance() {
-        // 维护开关本身：ON = 维护中。注意该开关与常规"无记录=ON=启用"语义相反，
-        // 所以必须要求库里**显式有记录且为 ON**才算维护——没配过就是正常开放，
-        // 否则新装环境默认会全站维护，把自己锁在门外。
-        FeatureSwitch row = mapper.selectById("SITE_MAINTENANCE");
-        boolean maintenanceOn = row != null && FeatureCatalog.ON.equals(normalize(row.getState()));
-        // 父级站点准入停用 = 整个站点关闭，同样进入维护态
-        boolean accessClosed = !FeatureCatalog.ON.equals(effectiveState("SITE_ACCESS"));
-        return maintenanceOn || accessClosed;
+    public boolean accessClosed() {
+        return !FeatureCatalog.ON.equals(effectiveState("SITE_ACCESS"));
     }
 
-    /** 维护提示：原因 / 预计恢复。取维护开关这一行，没写就空，前端有通用文案兜底。 */
-    public FeatureSwitch maintenanceRow() {
-        return noticeOf("SITE_MAINTENANCE");
+    /** 总闸关闭时的原因：读 SITE_ACCESS 那一行 */
+    public FeatureSwitch accessCloseRow() {
+        return mapper.selectById("SITE_ACCESS");
     }
 
     /**

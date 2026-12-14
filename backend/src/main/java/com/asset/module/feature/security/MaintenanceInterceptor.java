@@ -1,7 +1,7 @@
 package com.asset.module.feature.security;
 
-import com.asset.module.feature.service.FeatureCatalog;
 import com.asset.module.feature.service.FeatureSwitchService;
+import com.asset.module.feature.service.MaintenanceService;
 import com.asset.security.AdminPrincipal;
 import com.asset.security.AuthContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,9 +28,11 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class MaintenanceInterceptor implements HandlerInterceptor {
 
+    private final MaintenanceService maintenance;
     private final FeatureSwitchService features;
 
-    public MaintenanceInterceptor(FeatureSwitchService features) {
+    public MaintenanceInterceptor(MaintenanceService maintenance, FeatureSwitchService features) {
+        this.maintenance = maintenance;
         this.features = features;
     }
 
@@ -39,7 +41,8 @@ public class MaintenanceInterceptor implements HandlerInterceptor {
             throws Exception {
         String path = request.getRequestURI();
         if (path == null || !path.startsWith("/api/")) return true;
-        if (!features.inMaintenance()) return true;
+        boolean inMaintenance = maintenance.enabled() || features.accessClosed();
+        if (!inMaintenance) return true;
 
         // SYSTEM 管理员穿透：维护期间唯一能进后台改开关的身份
         AdminPrincipal principal = AuthContext.get();

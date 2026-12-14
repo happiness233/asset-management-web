@@ -105,7 +105,7 @@ router.beforeEach(async (to) => {
   if (to.path !== '/maintenance' && !userStore.isSystemAdmin) {
     try {
       const mt = await fetchMaintenance()
-      if (mt?.state === 'ON') return { path: '/maintenance' }
+      if (mt?.enabled) return { path: '/maintenance' }
     } catch { /* 读不到就按正常访问 */ }
   }
 

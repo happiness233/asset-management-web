@@ -8,11 +8,15 @@
  * 原因与预计恢复由后台填写，原样展示；SYSTEM 管理员可穿透进后台关开关。
  */
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { fetchMaintenance } from '@/api'
 import { featureNotice, loadFeatures, FEATURE_LABELS } from '@/utils/features'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
 const featureCode = computed(() => String(route.query.feature || ''))
 const isSiteWide = computed(() => !featureCode.value)
 const name = computed(() => FEATURE_LABELS[featureCode.value] || '该功能')
@@ -37,6 +41,35 @@ onMounted(async () => {
 
 function reload() {
   window.location.reload()
+}
+
+// 系统管理员登录：维护期间进后台关开关。只走 /auth/login（服务端在维护态放行登录 + 仅 SYSTEM 通过），
+// 与登录页的「管理员应急恢复」（重置密码）是两码事。
+const adminVisible = ref(false)
+const adminLoading = ref(false)
+const adminForm = ref({ username: '', password: '' })
+
+async function onAdminLogin() {
+  if (!adminForm.value.username.trim() || !adminForm.value.password) {
+    ElMessage.warning('请输入管理员账号与密码')
+    return
+  }
+  adminLoading.value = true
+  try {
+    const res = await userStore.login(adminForm.value.username, adminForm.value.password)
+    if (res.user.adminRole !== 'SYSTEM') {
+      ElMessage.error('该入口仅供系统管理员（SYSTEM）使用')
+      await userStore.logout()
+      return
+    }
+    adminVisible.value = false
+    ElMessage.success(`欢迎回来，${res.user.nickname}`)
+    router.push('/admin/admins')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '管理员登录失败')
+  } finally {
+    adminLoading.value = false
+  }
 }
 </script>
 
@@ -64,6 +97,27 @@ function reload() {
       <div v-if="reason" class="reason">{{ reason }}</div>
       <button class="refresh" @click="reload">刷新页面</button>
     </div>
+
+    <!-- 右下角：系统管理员入口（维护期间进后台关开关） -->
+    <button class="admin-corner" @click="adminVisible = true">管理员登录</button>
+
+    <el-dialog v-model="adminVisible" title="系统管理员登录" width="440px" align-center class="ap-modal">
+      <el-alert type="info" :closable="false" class="admin-tip">
+        <template #title>仅系统管理员（SYSTEM）可用；用于站点维护期间进入后台调整开关。</template>
+      </el-alert>
+      <el-form label-width="88px" @keyup.enter="onAdminLogin">
+        <el-form-item label="管理员账号">
+          <el-input v-model="adminForm.username" placeholder="SYSTEM 管理员登录账号" autocomplete="username" />
+        </el-form-item>
+        <el-form-item label="密码">
+          <el-input v-model="adminForm.password" type="password" show-password placeholder="请输入密码" autocomplete="current-password" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="adminVisible = false">取消</el-button>
+        <el-button type="primary" :loading="adminLoading" @click="onAdminLogin">登录</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -107,6 +161,14 @@ function reload() {
   padding: 11px 28px; border-radius: 8px; font-size: 14px; font-weight: 600;
 }
 .refresh:hover { background: #eff6ff; }
+.admin-corner {
+  position: fixed; right: 24px; bottom: 24px; z-index: 10000;
+  border: 1px solid rgba(255,255,255,.55); border-radius: 20px;
+  background: rgba(255,255,255,.12); color: #fff; cursor: pointer;
+  padding: 8px 18px; font-size: 12px; backdrop-filter: blur(4px);
+}
+.admin-corner:hover { background: rgba(255,255,255,.22); }
+.admin-tip { margin-bottom: 16px; }
 @media (max-width: 640px) {
   .title { font-size: 22px; }
   .sub { font-size: 13px; }

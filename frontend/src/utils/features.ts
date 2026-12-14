@@ -113,7 +113,6 @@ export const FEATURE_LABELS: Record<string, string> = {
   REGISTER_PERSONAL: '用户注册',
   REGISTER_ENTERPRISE: '企业注册',
   SITE_LOGIN: '登录',
-  SITE_MAINTENANCE: '维护页',
   USER_CENTER: '用户',
   CONSIGNMENT: '我的委托',
   CONSIGNMENT_APPLY: '提交委托申请',
