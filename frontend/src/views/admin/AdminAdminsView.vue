@@ -982,6 +982,7 @@ onMounted(async () => {
   <div class="admin-admins">
     <div class="ap-card">
       <PageHeader
+        embedded
         title="管理员"
         desc="三级角色：系统管理员负责账号治理（可管理超管），超级管理员只能管理运营管理员，同级之间不可停用或删除；运营管理员按模块授权，可设只读与数据范围，关键操作需双人复核。"
       >

@@ -115,6 +115,7 @@ function asApproval(row: unknown): ApprovalView {
   <div class="approvals">
     <div class="ap-card">
       <PageHeader
+        embedded
         title="敏感操作复核"
         desc="删除 / 停用超级管理员、重置他人密码、清空业务数据，需第二人复核后才执行；发起人不能自批，30 分钟未处理自动过期。"
       >
