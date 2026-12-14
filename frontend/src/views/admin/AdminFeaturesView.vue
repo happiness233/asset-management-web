@@ -9,11 +9,11 @@
  *    并额外标出"实际生效"状态——否则子功能写着"启用"会让人以为开关坏了；
  *  · 填了预计恢复日的，到期由定时任务自动恢复（每 5 分钟扫一次），不必人盯。
  */
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   fetchAdminFeatures, updateFeature,
-  fetchAdminMaintenance, updateAdminMaintenance,
+  fetchAdminMaintenance, updateAdminMaintenance, updateMaintenanceWindow,
   type AdminFeatureVO, type FeatureState, type MaintenanceVO
 } from '@/api'
 import { loadFeatures } from '@/utils/features'
@@ -219,35 +219,55 @@ async function load() {
 const maintenance = ref<MaintenanceVO>({ enabled: false, reason: null, eta: null })
 const maintenanceSaving = ref(false)
 
+/** 常用维护原因：点一下即填，仍可手动修改 */
+const MAINTENANCE_REASON_PRESETS = [
+  '系统升级维护，预计 1 小时内恢复',
+  '数据迁移中，暂停对外开放',
+  '服务器维护，稍后恢复',
+  '紧急故障修复中',
+  '安全补丁更新，维护期间暂停访问'
+]
+
+/** 开启维护弹窗 */
+const startVisible = ref(false)
+const startReason = ref('')
+const startEta = ref<string | null>(null)
+async function confirmStart() {
+  if (!startReason.value.trim()) { ElMessage.warning('请填写或点选维护原因'); return }
+  try {
+    maintenanceSaving.value = true
+    await updateAdminMaintenance({
+      enabled: true, reason: startReason.value.trim(), eta: startEta.value,
+      windowStart: null, windowEnd: null  // 人工开启清空时段，人工接管优先
+    })
+    maintenance.value = {
+      enabled: true, reason: startReason.value.trim(), eta: startEta.value,
+      windowStart: null, windowEnd: null
+    }
+    startVisible.value = false
+    ElMessage.success('站点维护已开启')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '开启失败')
+  } finally {
+    maintenanceSaving.value = false
+  }
+}
+
 async function onToggleMaintenance(raw: string | number | boolean) {
   const val = raw === true || raw === 'true'
   if (ro.disabled) return
   if (val) {
-    // 开启要填原因；用弹窗让运营写清楚
-    try {
-      const { value } = await ElMessageBox.prompt(
-        '开启后全站访客将看到维护页。请填写维护原因（会展示给用户）：',
-        '开启站点维护',
-        { inputPlaceholder: '如：系统升级维护，预计 1 小时', inputValidator: (v) => (v && v.trim() ? true : '请填写维护原因'), confirmButtonText: '开启维护' }
-      )
-      maintenanceSaving.value = true
-      await updateAdminMaintenance({ enabled: true, reason: value, eta: maintenance.value.eta })
-      maintenance.value.enabled = true
-      maintenance.value.reason = value
-      ElMessage.success('站点维护已开启')
-    } catch (e) {
-      if (e !== 'cancel' && e !== 'close') ElMessage.error((e as Error).message || '开启失败')
-    } finally {
-      maintenanceSaving.value = false
-    }
+    startReason.value = MAINTENANCE_REASON_PRESETS[0]
+    startEta.value = null
+    startVisible.value = true
     return
   }
   // 关闭：确认即可，原因由服务端清空
   try {
     await ElMessageBox.confirm('关闭站点维护，访客将恢复正常访问。确认关闭？', '关闭站点维护', { type: 'warning' })
     maintenanceSaving.value = true
-    await updateAdminMaintenance({ enabled: false, reason: null, eta: null })
-    maintenance.value = { enabled: false, reason: null, eta: null }
+    await updateAdminMaintenance({ enabled: false, reason: null, eta: null, windowStart: null, windowEnd: null })
+    maintenance.value = { enabled: false, reason: null, eta: null, windowStart: null, windowEnd: null }
     ElMessage.success('站点维护已关闭')
   } catch (e) {
     if (e !== 'cancel' && e !== 'close') ElMessage.error((e as Error).message || '关闭失败')
@@ -256,17 +276,55 @@ async function onToggleMaintenance(raw: string | number | boolean) {
   }
 }
 
-/** 维护页上的预计恢复日：单独改，不影响启用状态 */
+/** 预计恢复日：单独改，不影响启用状态 */
 async function onMaintenanceEta(val: string | number | null) {
   if (ro.disabled || !maintenance.value.enabled) return
   const eta = val ? String(val).slice(0, 10) : null
   try {
     maintenanceSaving.value = true
-    await updateAdminMaintenance({ enabled: true, reason: maintenance.value.reason || '', eta })
+    await updateAdminMaintenance({
+      enabled: true, reason: maintenance.value.reason || '', eta,
+      windowStart: maintenance.value.windowStart || null,
+      windowEnd: maintenance.value.windowEnd || null
+    })
     maintenance.value.eta = eta
     ElMessage.success('预计恢复已更新')
   } catch (e) {
     ElMessage.error((e as Error).message || '更新失败')
+  } finally {
+    maintenanceSaving.value = false
+  }
+}
+
+/** 维护时段：到点自动开/关维护 */
+const windowStart = ref<string | null>(null)
+const windowEnd = ref<string | null>(null)
+watch(() => maintenance.value, (m) => {
+  windowStart.value = m.windowStart ? String(m.windowStart).slice(0, 16) : null
+  windowEnd.value = m.windowEnd ? String(m.windowEnd).slice(0, 16) : null
+}, { immediate: true })
+
+async function saveWindow() {
+  if (ro.disabled) return
+  if ((!windowStart.value) !== (!windowEnd.value)) {
+    ElMessage.warning('开始与结束时间要同时填写')
+    return
+  }
+  if (windowStart.value && windowEnd.value && windowStart.value >= windowEnd.value) {
+    ElMessage.warning('结束时间必须晚于开始时间')
+    return
+  }
+  try {
+    maintenanceSaving.value = true
+    await updateMaintenanceWindow({
+      windowStart: windowStart.value, windowEnd: windowEnd.value,
+      reason: maintenance.value.reason || '系统定时维护'
+    })
+    maintenance.value.windowStart = windowStart.value
+    maintenance.value.windowEnd = windowEnd.value
+    ElMessage.success(windowStart.value ? '维护时段已设置，到点自动开关' : '维护时段已清空')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '设置失败')
   } finally {
     maintenanceSaving.value = false
   }
@@ -418,6 +476,30 @@ onMounted(load)
           />
         </div>
       </div>
+      <!-- 维护时段：到点自动开/关；人工开关会清空时段 -->
+      <div class="maint-window">
+        <div class="mw-head">
+          <span class="mw-title">维护时段</span>
+          <span class="mw-hint">到点自动开启 / 关闭维护；人工操作会清空时段</span>
+        </div>
+        <div class="mw-row">
+          <el-date-picker
+            v-model="windowStart" type="datetime" value-format="YYYY-MM-DD HH:mm:ss"
+            placeholder="开始时间" size="small" style="width: 210px"
+            :disabled="ro.disabled || maintenanceSaving"
+          />
+          <span class="mw-sep">至</span>
+          <el-date-picker
+            v-model="windowEnd" type="datetime" value-format="YYYY-MM-DD HH:mm:ss"
+            placeholder="结束时间" size="small" style="width: 210px"
+            :disabled="ro.disabled || maintenanceSaving"
+          />
+          <el-button size="small" :loading="maintenanceSaving" :disabled="ro.disabled" @click="saveWindow">
+            {{ windowStart && windowEnd ? '保存时段' : '清空时段' }}
+          </el-button>
+          <span v-if="maintenance.windowStart" class="mw-state">已设置时段</span>
+        </div>
+      </div>
     </div>
 
     <el-tabs v-model="scopeTab" class="scope-tabs">
@@ -544,6 +626,33 @@ onMounted(load)
       </el-table>
     </div>
 
+    <!-- 开启站点维护：常用原因点选即填，仍可手动修改 -->
+    <el-dialog v-model="startVisible" title="开启站点维护" width="520px" align-center class="ap-modal">
+      <el-alert type="warning" :closable="false" class="start-alert">
+        <template #title>开启后全站访客将看到维护页，请填写展示给用户的维护原因。</template>
+      </el-alert>
+      <div class="preset-label">常用原因（点选填入，可修改）</div>
+      <div class="preset-list">
+        <el-button
+          v-for="p in MAINTENANCE_REASON_PRESETS" :key="p" size="small"
+          :type="startReason === p ? 'primary' : ''" plain
+          @click="startReason = p"
+        >{{ p }}</el-button>
+      </div>
+      <el-form label-width="80px" class="start-form">
+        <el-form-item label="维护原因">
+          <el-input v-model="startReason" placeholder="请输入维护原因" maxlength="200" show-word-limit />
+        </el-form-item>
+        <el-form-item label="预计恢复">
+          <el-date-picker v-model="startEta" type="date" value-format="YYYY-MM-DD" placeholder="选填" style="width: 100%" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="startVisible = false">取消</el-button>
+        <el-button type="primary" :loading="maintenanceSaving" @click="confirmStart">开启维护</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog
       v-model="dialogVisible"
       :title="editing ? `调整：${editing.name}` : '调整功能状态'"
@@ -634,6 +743,17 @@ onMounted(load)
 .maint-detail { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--ap-border); }
 .maint-row { display: flex; align-items: center; gap: 12px; font-size: 13px; margin-bottom: 8px; }
 .maint-label { flex: 0 0 64px; color: var(--ap-text-secondary); }
+.maint-window { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--ap-border); }
+.mw-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.mw-title { font-size: 13px; font-weight: 600; }
+.mw-hint { font-size: 12px; color: var(--ap-text-secondary); }
+.mw-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mw-sep { color: var(--ap-text-secondary); font-size: 12px; }
+.mw-state { font-size: 12px; color: #1d4ed8; }
+.start-alert { margin-bottom: 16px; }
+.preset-label { font-size: 12px; color: var(--ap-text-secondary); margin-bottom: 8px; }
+.preset-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.start-form { margin-top: 4px; }
 
 .page-head {
   display: flex;

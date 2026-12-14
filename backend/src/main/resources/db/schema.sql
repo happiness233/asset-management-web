@@ -1410,11 +1410,13 @@ CREATE TABLE IF NOT EXISTS `sys_feature_switch`
     `state`      VARCHAR(16)  NOT NULL DEFAULT 'ON' COMMENT 'ON启用/READONLY只读/OFF停用',
     `reason`     VARCHAR(200) DEFAULT NULL COMMENT '原因：前台维护页原样展示',
     `eta`        DATE         DEFAULT NULL COMMENT '预计恢复日期',
+    `window_start` DATETIME   DEFAULT NULL COMMENT '维护时段开始（仅 SITE_MAINTENANCE 行使用，到点自动开启）',
+    `window_end`   DATETIME   DEFAULT NULL COMMENT '维护时段结束（仅 SITE_MAINTENANCE 行使用，到点自动关闭）',
     `updated_by` VARCHAR(100) DEFAULT NULL COMMENT '最后操作人',
     `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`code`)
 ) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='功能开关（迭代期间停用某个功能）';
+  DEFAULT CHARSET = utf8mb4 COMMENT ='功能开关（迭代期间停用某个功能）；站点维护复用此表 SITE_MAINTENANCE 行';
 
 INSERT IGNORE INTO `sys_feature_switch` (`code`, `state`) VALUES
     ('ASSET_ZONE', 'ON'), ('PORTAL_HALL', 'ON'), ('PORTAL_SALE', 'ON'), ('PORTAL_INVEST', 'ON'),

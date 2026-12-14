@@ -4224,6 +4224,8 @@ export interface MaintenanceVO {
   enabled: boolean
   reason?: string | null
   eta?: string | null
+  windowStart?: string | null
+  windowEnd?: string | null
 }
 
 /** 站点维护态（匿名可读）：维护中时前端据此直接进全屏维护页 */
@@ -4237,6 +4239,12 @@ export function fetchAdminMaintenance(): Promise<MaintenanceVO> {
 }
 export function updateAdminMaintenance(data: MaintenanceVO): Promise<void> {
   return request<void>({ url: '/admin/maintenance', method: 'put', data })
+}
+/** 设置维护时段：到点自动开/关；传 null 清空 */
+export function updateMaintenanceWindow(data: {
+  windowStart: string | null; windowEnd: string | null; reason?: string | null
+}): Promise<void> {
+  return request<void>({ url: '/admin/maintenance/window', method: 'put', data })
 }
 
 export function fetchAdminFeatures(): Promise<AdminFeatureVO[]> {

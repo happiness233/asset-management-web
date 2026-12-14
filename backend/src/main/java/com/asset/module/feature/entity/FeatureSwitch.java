@@ -29,6 +29,12 @@ public class FeatureSwitch {
     /** 预计恢复日期，可空 */
     private LocalDate eta;
 
+    /** 维护时段开始（仅 SITE_MAINTENANCE 行使用），到点自动开启维护 */
+    private LocalDateTime windowStart;
+
+    /** 维护时段结束（仅 SITE_MAINTENANCE 行使用），到点自动关闭维护 */
+    private LocalDateTime windowEnd;
+
     private String updatedBy;
 
     private LocalDateTime updatedAt;
@@ -63,6 +69,22 @@ public class FeatureSwitch {
 
     public void setEta(LocalDate eta) {
         this.eta = eta;
+    }
+
+    public LocalDateTime getWindowStart() {
+        return windowStart;
+    }
+
+    public void setWindowStart(LocalDateTime windowStart) {
+        this.windowStart = windowStart;
+    }
+
+    public LocalDateTime getWindowEnd() {
+        return windowEnd;
+    }
+
+    public void setWindowEnd(LocalDateTime windowEnd) {
+        this.windowEnd = windowEnd;
     }
 
     public String getUpdatedBy() {

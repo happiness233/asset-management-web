@@ -15,17 +15,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Duration;
+import java.time.format.DateTimeFormatter;
 
 /**
  * 站点维护（独立于功能开关）。
  *
  * <p>为什么从 FeatureCatalog 拆出来：通用功能开关是"ON=功能可用、OFF=停用"，
- * 而站点维护是"开启=全站不可用"——语义正好相反。混在一起会让管理页措辞别扭
- * （"停用维护页"到底是关维护还是开维护？），代码里也得到处写例外判断。
- * 这里对外只暴露 {@code enabled / reason / eta}，不碰功能开关那套三态。
+ * 而站点维护是"开启=全站不可用"——语义正好相反。混在一起会让管理页措辞别扭，
+ * 代码里也得到处写例外判断。这里对外只暴露 {@code enabled / reason / eta / 时段}。
  *
- * <p>存储仍复用 sys_feature_switch 的 SITE_MAINTENANCE 行（state 列 ON=维护中、OFF=正常），
- * 只是不与通用开关共享状态语义与缓存。
+ * <p>存储复用 sys_feature_switch 的 SITE_MAINTENANCE 行（state ON=维护中、OFF=正常），
+ * 不与通用开关共享语义与缓存。维护时段由定时任务到点自动开关；人工操作会清空时段
+ * （人工接管优先），避免"我关了维护但定时任务又给开了"。
  */
 @Service
 public class MaintenanceService {
@@ -36,6 +37,7 @@ public class MaintenanceService {
     /** 通用功能开关的缓存 key：站点准入关停也影响维护态，改维护配置时一并失效 */
     private static final String FEATURE_CACHE_KEY = "feature:states";
     private static final Duration TTL = Duration.ofSeconds(5);
+    private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final FeatureSwitchMapper mapper;
     private final CacheStore cache;
@@ -51,23 +53,26 @@ public class MaintenanceService {
         return row != null && "ON".equalsIgnoreCase(row.getState());
     }
 
-    /** 对外状态：原因 / 预计恢复 */
+    /** 对外状态：原因 / 预计恢复 / 维护时段 */
     public FeatureDtos.MaintenanceVO state() {
         FeatureSwitch row = row();
         boolean on = row != null && "ON".equalsIgnoreCase(row.getState());
-        return new FeatureDtos.MaintenanceVO(
-                on,
-                on && row != null ? row.getReason() : null,
-                on && row != null ? row.getEta() : null);
+        return toVO(row, on);
     }
 
     /** 父级站点准入被关也会导致全站维护，这里给出原因（没写就空，前端有通用文案） */
     public FeatureDtos.MaintenanceVO stateWithAccess(FeatureSwitch accessRow) {
         FeatureDtos.MaintenanceVO own = state();
         if (own.enabled() || accessRow == null) return own;
-        return new FeatureDtos.MaintenanceVO(true, accessRow.getReason(), accessRow.getEta());
+        return new FeatureDtos.MaintenanceVO(true, accessRow.getReason(), accessRow.getEta(), null, null);
     }
 
+    /**
+     * 人工设置维护（开启/关闭/改原因/改时段）。
+     *
+     * <p>人工操作一律清空时段——人工接管优先，避免定时任务随后自动覆盖人工决定。
+     * 想自动开关就只设时段、不手动开（见 updateWindow）。
+     */
     @Transactional
     public void update(FeatureDtos.MaintenanceUpdateRequest req, AdminPrincipal actor) {
         if (req == null) throw BusinessException.badRequest("请求不能为空");
@@ -78,14 +83,98 @@ public class MaintenanceService {
         if (reason != null && reason.length() > 200) {
             throw BusinessException.badRequest("原因不能超过 200 字");
         }
+        if (req.windowStart() != null && req.windowEnd() != null
+                && !req.windowStart().isBefore(req.windowEnd())) {
+            throw BusinessException.badRequest("维护时段的结束时间必须晚于开始时间");
+        }
         String state = req.enabled() ? "ON" : "OFF";
+        write(state, req.enabled() ? reason : null, req.enabled() ? req.eta() : null,
+                null, null, actor);
+        log.info("站点维护人工设置: {} -> {}{}", CODE, state,
+                req.enabled() ? "，原因：" + reason : "");
+    }
+
+    /**
+     * 只设置维护时段（不立即改变当前开关状态），到点由 {@link #applyWindow()} 自动开关。
+     * 传 null/null 清空时段。
+     */
+    @Transactional
+    public void updateWindow(LocalDateTime start, LocalDateTime end, String reason, AdminPrincipal actor) {
+        if (start != null && end != null && !start.isBefore(end)) {
+            throw BusinessException.badRequest("维护时段的结束时间必须晚于开始时间");
+        }
+        FeatureSwitch row = mapper.selectById(CODE);
+        boolean isNew = row == null;
+        if (isNew) {
+            row = new FeatureSwitch();
+            row.setCode(CODE);
+            row.setState("OFF");
+            row.setReason(reason);
+        }
+        row.setWindowStart(start);
+        row.setWindowEnd(end);
+        row.setUpdatedBy(actor == null ? "system" : actor.username());
+        row.setUpdatedAt(LocalDateTime.now());
+        if (isNew) mapper.insert(row);
+        else mapper.updateById(row);
+        cache.delete(CACHE_KEY);
+        log.info("站点维护时段设置: {} ~ {}", start, end);
+    }
+
+    /**
+     * 定时任务：到 window_start 自动开启维护，到 window_end 自动关闭。
+     *
+     * <p>只在配置了完整时段时动作；关闭后清空时段避免每天重复触发。
+     * 返回本轮是否改变了状态（给定时任务统计用）。
+     */
+    @Transactional
+    public boolean applyWindow() {
+        FeatureSwitch row = mapper.selectById(CODE);
+        if (row == null || row.getWindowStart() == null || row.getWindowEnd() == null) return false;
+        LocalDateTime now = LocalDateTime.now();
+        boolean on = "ON".equalsIgnoreCase(row.getState());
+
+        // 到开始时间、尚未维护 → 开启
+        if (!now.isBefore(row.getWindowStart()) && now.isBefore(row.getWindowEnd()) && !on) {
+            mapper.update(null, Wrappers.<FeatureSwitch>lambdaUpdate()
+                    .eq(FeatureSwitch::getCode, CODE)
+                    .set(FeatureSwitch::getState, "ON")
+                    .set(FeatureSwitch::getUpdatedBy, "系统任务")
+                    .set(FeatureSwitch::getUpdatedAt, now));
+            cache.delete(CACHE_KEY);
+            log.info("站点维护时段到点：自动开启（{} ~ {}）", row.getWindowStart(), row.getWindowEnd());
+            return true;
+        }
+        // 过了结束时间、仍在维护 → 关闭并清空时段
+        if (!now.isBefore(row.getWindowEnd()) && on) {
+            mapper.update(null, Wrappers.<FeatureSwitch>lambdaUpdate()
+                    .eq(FeatureSwitch::getCode, CODE)
+                    .set(FeatureSwitch::getState, "OFF")
+                    .set(FeatureSwitch::getReason, null)
+                    .set(FeatureSwitch::getEta, null)
+                    .set(FeatureSwitch::getWindowStart, null)
+                    .set(FeatureSwitch::getWindowEnd, null)
+                    .set(FeatureSwitch::getUpdatedBy, "系统任务")
+                    .set(FeatureSwitch::getUpdatedAt, now));
+            cache.delete(CACHE_KEY);
+            log.info("站点维护时段结束：自动关闭并清空时段（原 {} ~ {}）",
+                    row.getWindowStart(), row.getWindowEnd());
+            return true;
+        }
+        return false;
+    }
+
+    private void write(String state, String reason, LocalDate eta,
+                       LocalDateTime windowStart, LocalDateTime windowEnd, AdminPrincipal actor) {
         FeatureSwitch row = mapper.selectById(CODE);
         if (row == null) {
             row = new FeatureSwitch();
             row.setCode(CODE);
             row.setState(state);
-            row.setReason(req.enabled() ? reason : null);
-            row.setEta(req.enabled() ? req.eta() : null);
+            row.setReason(reason);
+            row.setEta(eta);
+            row.setWindowStart(windowStart);
+            row.setWindowEnd(windowEnd);
             row.setUpdatedBy(actor == null ? "system" : actor.username());
             row.setUpdatedAt(LocalDateTime.now());
             mapper.insert(row);
@@ -93,27 +182,37 @@ public class MaintenanceService {
             mapper.update(null, Wrappers.<FeatureSwitch>lambdaUpdate()
                     .eq(FeatureSwitch::getCode, CODE)
                     .set(FeatureSwitch::getState, state)
-                    .set(FeatureSwitch::getReason, req.enabled() ? reason : null)
-                    .set(FeatureSwitch::getEta, req.enabled() ? req.eta() : null)
+                    .set(FeatureSwitch::getReason, reason)
+                    .set(FeatureSwitch::getEta, eta)
+                    // 人工操作清空时段：人工接管优先
+                    .set(FeatureSwitch::getWindowStart, windowStart)
+                    .set(FeatureSwitch::getWindowEnd, windowEnd)
                     .set(FeatureSwitch::getUpdatedBy, actor == null ? "system" : actor.username())
                     .set(FeatureSwitch::getUpdatedAt, LocalDateTime.now()));
         }
         cache.delete(CACHE_KEY);
-        // 通用开关缓存也删：站点准入关停也影响维护态
         cache.delete(FEATURE_CACHE_KEY);
-        log.info("站点维护: {} -> {}{}", CODE, state, req.enabled() ? "，原因：" + reason : "");
+    }
+
+    private static FeatureDtos.MaintenanceVO toVO(FeatureSwitch row, boolean on) {
+        if (row == null) return new FeatureDtos.MaintenanceVO(false, null, null, null, null);
+        return new FeatureDtos.MaintenanceVO(on,
+                on ? row.getReason() : null,
+                on ? row.getEta() : null,
+                row.getWindowStart(), row.getWindowEnd());
     }
 
     private FeatureSwitch row() {
         String cached = cache.get(CACHE_KEY).orElse(null);
         if (cached != null) {
-            // 缓存里只存 state|reason|eta 的简化串
             String[] parts = cached.split("\\|", -1);
-            if (parts.length == 3) {
+            if (parts.length == 5) {
                 FeatureSwitch r = new FeatureSwitch();
                 r.setState(parts[0]);
                 r.setReason(parts[1].isEmpty() ? null : parts[1]);
                 r.setEta(parts[2].isEmpty() ? null : LocalDate.parse(parts[2]));
+                r.setWindowStart(parts[3].isEmpty() ? null : LocalDateTime.parse(parts[3], DTF));
+                r.setWindowEnd(parts[4].isEmpty() ? null : LocalDateTime.parse(parts[4], DTF));
                 return r;
             }
         }
@@ -123,9 +222,11 @@ public class MaintenanceService {
     }
 
     private static String serialize(FeatureSwitch row) {
-        if (row == null) return "OFF||";
+        if (row == null) return "OFF||||";
         return (row.getState() == null ? "OFF" : row.getState()) + "|"
                 + (row.getReason() == null ? "" : row.getReason().replace("|", "／")) + "|"
-                + (row.getEta() == null ? "" : row.getEta().toString());
+                + (row.getEta() == null ? "" : row.getEta().toString()) + "|"
+                + (row.getWindowStart() == null ? "" : row.getWindowStart().format(DTF)) + "|"
+                + (row.getWindowEnd() == null ? "" : row.getWindowEnd().format(DTF));
     }
 }

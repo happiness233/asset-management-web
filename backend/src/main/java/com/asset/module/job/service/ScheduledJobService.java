@@ -8,6 +8,7 @@ import com.asset.module.auth.mapper.SysUserMapper;
 import com.asset.module.consign.service.ConsignmentService;
 import com.asset.module.file.service.FileCleanupService;
 import com.asset.module.lock.service.LockService;
+import com.asset.module.feature.service.MaintenanceService;
 import com.asset.module.notice.service.AdminNoticeService;
 import com.asset.module.portal.service.AdminListingService;
 import com.asset.module.usercenter.service.MyReminderService;
@@ -64,7 +65,7 @@ public class ScheduledJobService {
 
     public static final List<String> JOB_NAMES = List.of(
             "consignmentExpired", "trashExpired", "lockExpired", "permissionExpired",
-            "auctionReminder", "orphanFiles", "featureRestore", "adminNoticeExpired");
+            "auctionReminder", "orphanFiles", "featureRestore", "adminNoticeExpired", "maintenanceWindow");
 
     private final ConsignmentService consignmentService;
     private final LockService lockService;
@@ -73,6 +74,7 @@ public class ScheduledJobService {
     private final FileCleanupService fileCleanupService;
     private final AdminNoticeService adminNoticeService;
     private final com.asset.module.feature.service.FeatureSwitchService featureSwitchService;
+    private final MaintenanceService maintenanceService;
     private final SysUserMapper userMapper;
     private final AdminOperationLogger operationLogger;
     private final DistributedLock distributedLock;
@@ -97,6 +99,8 @@ public class ScheduledJobService {
     private boolean featureRestoreEnabled;
     @Value("${app.jobs.admin-notice-expired:true}")
     private boolean adminNoticeEnabled;
+    @Value("${app.jobs.maintenance-window:true}")
+    private boolean maintenanceWindowEnabled;
     @Value("${app.jobs.trash-retention-days:30}")
     private int trashRetentionDays;
     @Value("${app.jobs.admin-notice-retention-days:30}")
@@ -111,6 +115,7 @@ public class ScheduledJobService {
                                FileCleanupService fileCleanupService,
                                AdminNoticeService adminNoticeService,
                                com.asset.module.feature.service.FeatureSwitchService featureSwitchService,
+                               MaintenanceService maintenanceService,
                                SysUserMapper userMapper,
                                AdminOperationLogger operationLogger,
                                DistributedLock distributedLock) {
@@ -121,6 +126,7 @@ public class ScheduledJobService {
         this.fileCleanupService = fileCleanupService;
         this.adminNoticeService = adminNoticeService;
         this.featureSwitchService = featureSwitchService;
+        this.maintenanceService = maintenanceService;
         this.userMapper = userMapper;
         this.operationLogger = operationLogger;
         this.distributedLock = distributedLock;
@@ -173,6 +179,9 @@ public class ScheduledJobService {
         // 协同消息：超期且已读的通知物理删除，连带清已读关联，避免无限堆积
         results.add(run("adminNoticeExpired", adminNoticeEnabled,
                 () -> adminNoticeService.purgeExpired(adminNoticeRetentionDays)));
+        // 站点维护时段：到 window_start 自动开、到 window_end 自动关（配置过时段才动作）
+        results.add(run("maintenanceWindow", maintenanceWindowEnabled,
+                () -> maintenanceService.applyWindow() ? 1 : 0));
 
         // permissionExpired 是只读观测值（每次都返回同样的数量），不算「本轮处理数」，
         // 否则空跑也会因为一个过期授权每 5 分钟写一条审计，日志表会被刷屏
@@ -218,6 +227,7 @@ public class ScheduledJobService {
             case "featureRestore" -> run(name, true, featureSwitchService::restoreExpired);
             case "adminNoticeExpired" -> run(name, true,
                     () -> adminNoticeService.purgeExpired(adminNoticeRetentionDays));
+            case "maintenanceWindow" -> run(name, true, () -> maintenanceService.applyWindow() ? 1 : 0);
             default -> run(name, true, reminderService::dispatchAll);
         };
         Map<String, Object> summary = new LinkedHashMap<>();

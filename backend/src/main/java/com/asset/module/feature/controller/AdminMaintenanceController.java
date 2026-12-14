@@ -44,4 +44,14 @@ public class AdminMaintenanceController {
         service.update(request, AuthContext.get());
         return R.ok();
     }
+
+    /** 设置维护时段：到点自动开/关维护，人工开关会清空时段 */
+    @Operation(summary = "设置维护时段", description = "windowStart/windowEnd 到点自动开关；传空清空时段")
+    @PutMapping("/window")
+    @RequirePermission(value = AdminPermission.FEATURE, action = "设置维护时段")
+    public R<Void> updateWindow(@RequestBody FeatureDtos.MaintenanceUpdateRequest request) {
+        service.updateWindow(request.windowStart(), request.windowEnd(),
+                request.reason(), AuthContext.get());
+        return R.ok();
+    }
 }

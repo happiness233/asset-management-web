@@ -25,10 +25,12 @@ public final class FeatureDtos {
     public record PortalFeatureVO(String code, String state, String reason, LocalDate eta) {}
 
     // ---- 站点维护：独立于功能开关，避免"ON=维护中"与通用"ON=启用"语义混淆 ----
-    /** 维护状态：enabled=true 表示全站维护中 */
-    public record MaintenanceVO(boolean enabled, String reason, LocalDate eta) {}
-    /** 后台设置维护：开启必须填原因；eta 可空 */
-    public record MaintenanceUpdateRequest(boolean enabled, String reason, LocalDate eta) {}
+    /** 维护状态：enabled=true 表示全站维护中；windowStart/End 为计划维护时段 */
+    public record MaintenanceVO(boolean enabled, String reason, LocalDate eta,
+                                LocalDateTime windowStart, LocalDateTime windowEnd) {}
+    /** 后台设置维护：开启必须填原因；eta 与时段可空 */
+    public record MaintenanceUpdateRequest(boolean enabled, String reason, LocalDate eta,
+                                           LocalDateTime windowStart, LocalDateTime windowEnd) {}
 
     private FeatureDtos() {
     }
