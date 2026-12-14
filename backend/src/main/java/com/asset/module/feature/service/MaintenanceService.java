@@ -47,17 +47,33 @@ public class MaintenanceService {
         this.cache = cache;
     }
 
-    /** 是否维护中：默认 false（没配过就是正常开放，绝不默认全站维护把自己锁门外） */
+    /**
+     * 是否维护中：默认 false（没配过就是正常开放，绝不默认全站维护把自己锁门外）。
+     *
+     * <p>配了维护时段时按当前时间实时判定——到点立即生效、结束立即恢复，
+     * 不受定时任务 5 分钟粒度影响（cron 只在整 5 分跑，最早的实现"设 19:09 却 19:10 才开、
+     * 19:11 该结束却 19:15 才关"）。无时段时才看库里的 state（人工开关）。
+     */
     public boolean enabled() {
-        FeatureSwitch row = row();
-        return row != null && "ON".equalsIgnoreCase(row.getState());
+        return effectiveOn(row(), LocalDateTime.now());
     }
 
-    /** 对外状态：原因 / 预计恢复 / 维护时段 */
+    /** 对外状态：原因 / 预计恢复 / 维护时段（维护中与否同样按时段实时判定） */
     public FeatureDtos.MaintenanceVO state() {
         FeatureSwitch row = row();
-        boolean on = row != null && "ON".equalsIgnoreCase(row.getState());
-        return toVO(row, on);
+        return toVO(row, effectiveOn(row, LocalDateTime.now()));
+    }
+
+    /**
+     * 某行此刻是否处于维护中。
+     * 完整时段：now ∈ [start, end) → true；否则按库里 state（人工开/关）。
+     */
+    private static boolean effectiveOn(FeatureSwitch row, LocalDateTime now) {
+        if (row == null) return false;
+        if (row.getWindowStart() != null && row.getWindowEnd() != null) {
+            return !now.isBefore(row.getWindowStart()) && now.isBefore(row.getWindowEnd());
+        }
+        return "ON".equalsIgnoreCase(row.getState());
     }
 
     /** 父级站点准入被关也会导致全站维护，这里给出原因（没写就空，前端有通用文案） */
@@ -68,10 +84,12 @@ public class MaintenanceService {
     }
 
     /**
-     * 人工设置维护（开启/关闭/改原因/改时段）。
+     * 人工设置维护（开启/关闭/改原因/改预计恢复）。
      *
-     * <p>人工操作一律清空时段——人工接管优先，避免定时任务随后自动覆盖人工决定。
-     * 想自动开关就只设时段、不手动开（见 updateWindow）。
+     * <p>时段按请求原样写回：传空（如手动开启、关闭）即清空时段——人工接管优先，
+     * 避免定时任务随后自动覆盖人工决定；传了合法时段（如维护中改预计恢复时间）
+     * 则保留，否则定时开启的维护会在改一次预计恢复后失去时段、再也不会自动关闭。
+     * 想纯设自动开关就走 updateWindow。
      */
     @Transactional
     public void update(FeatureDtos.MaintenanceUpdateRequest req, AdminPrincipal actor) {
@@ -89,7 +107,7 @@ public class MaintenanceService {
         }
         String state = req.enabled() ? "ON" : "OFF";
         write(state, req.enabled() ? reason : null, req.enabled() ? req.eta() : null,
-                null, null, actor);
+                req.windowStart(), req.windowEnd(), actor);
         log.info("站点维护人工设置: {} -> {}{}", CODE, state,
                 req.enabled() ? "，原因：" + reason : "");
     }
@@ -110,6 +128,10 @@ public class MaintenanceService {
             row.setCode(CODE);
             row.setState("OFF");
             row.setReason(reason);
+        } else if (reason != null) {
+            // 已有行也要更新原因：设置时段时前端带 reason，到点自动开启后维护页要展示它。
+            // 清空时段时前端不传 reason（null），保留现有原因不动。
+            row.setReason(reason.trim());
         }
         row.setWindowStart(start);
         row.setWindowEnd(end);

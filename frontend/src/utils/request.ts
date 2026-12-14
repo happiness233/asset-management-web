@@ -15,8 +15,6 @@ import { getMfaDeviceToken } from '@/utils/mfa-device'
  * - 响应拦截：统一处理 code / 401 / 网络错误
  */
 
-export { getToken, setToken, clearToken } from '@/utils/auth-storage'
-
 const service: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 20000,

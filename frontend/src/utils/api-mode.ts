@@ -13,7 +13,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 /**
  * 清理历史演示版留在 localStorage 的假数据。
  * 演示数据统一使用 `asset_platform_mock_` 前缀；另两个纯前端状态一并重置。
- * 登录态在 sessionStorage（utils/auth-storage.ts），不受影响。
+ * 登录快照在 localStorage（utils/auth-storage.ts）、凭证在 httpOnly Cookie，均不受影响。
  */
 export function clearDemoStorage(): number {
   const toRemove: string[] = []

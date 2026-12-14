@@ -38,26 +38,6 @@ export function clearLegacyAuth(): void {
   }
 }
 
-/**
- * 是否已登录的同步判断：看用户快照是否存在。
- * 真凭证在 httpOnly Cookie 里，JS 读不到；这里返回哨兵值 'cookie' 表示
- * 「凭证由浏览器托管」，供旧的 `!!getToken()` 判断继续工作（逐步迁移中）。
- * 最终身份以服务端 /me 为准。
- */
-export function getToken(): string | null {
-  return getStoredUser() ? 'cookie' : null
-}
-
-/** 兼容旧调用：不再真的存 token（凭证只在 Cookie） */
-export function setToken(_token: string): void {
-  /* no-op：token 由服务端 httpOnly Cookie 承载 */
-}
-
-/** 兼容旧调用：Cookie 由 /logout 的 Set-Cookie Max-Age=0 清除，这里不处理 */
-export function clearToken(): void {
-  /* no-op */
-}
-
 export function getStoredUser<T = unknown>(): T | null {
   try {
     const raw = localStorage.getItem(USER_KEY)

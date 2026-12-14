@@ -7,7 +7,7 @@
  *   2. 功能维护：某功能停用，路由守卫带 ?feature=功能码 进来。
  * 原因与预计恢复由后台填写，原样展示；SYSTEM 管理员可穿透进后台关开关。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { fetchMaintenance } from '@/api'
@@ -23,24 +23,53 @@ const name = computed(() => FEATURE_LABELS[featureCode.value] || '该功能')
 const reason = ref('')
 const eta = ref('')
 
-onMounted(async () => {
+/** 读取维护原因/时间；返回"是否仍在维护中"。恢复时由调用方决定跳转。 */
+async function refreshNotice(): Promise<boolean> {
   if (isSiteWide.value) {
     // 全站维护：走专用接口读原因（portalFeatures 是"非ON"语义，不下发维护开关）
     try {
       const d = await fetchMaintenance()
       reason.value = d?.reason || ''
       eta.value = d?.eta ? String(d.eta) : ''
-    } catch { /* 读不到就用通用文案 */ }
-  } else {
-    await loadFeatures(true)
-    const notice = featureNotice(featureCode.value)
-    reason.value = notice?.reason || ''
-    eta.value = notice?.eta || ''
+      return !!d?.enabled
+    } catch { return true /* 读不到就当仍在维护，别误跳 */ }
   }
+  await loadFeatures(true)
+  const notice = featureNotice(featureCode.value)
+  reason.value = notice?.reason || ''
+  eta.value = notice?.eta || ''
+  return !!notice /* notice 存在 = 功能仍停用/只读 */
+}
+
+/** 维护已结束：回首页（带 feature 参数的功能维护也一并回） */
+function leaveMaintenance() {
+  ElMessage.success('维护已结束，已为你返回首页')
+  router.replace('/')
+}
+
+onMounted(async () => {
+  await refreshNotice()
+  // 维护页本身被路由守卫放行（否则死循环），所以必须自己轮询：
+  // 维护结束后若只 reload 当前 /maintenance，会永远停在维护页。
+  maintenanceTimer = window.setInterval(async () => {
+    if (document.hidden || adminVisible.value) return
+    const still = await refreshNotice()
+    if (!still) {
+      if (maintenanceTimer !== undefined) window.clearInterval(maintenanceTimer)
+      leaveMaintenance()
+    }
+  }, 15_000)
 })
 
-function reload() {
-  window.location.reload()
+let maintenanceTimer: number | undefined
+onUnmounted(() => {
+  if (maintenanceTimer !== undefined) window.clearInterval(maintenanceTimer)
+})
+
+/** 手动刷新：先查维护态，结束则回首页，否则刷新原因/时间 */
+async function reload() {
+  const still = await refreshNotice()
+  if (!still) leaveMaintenance()
 }
 
 // 系统管理员登录：维护期间进后台关开关。只走 /auth/login（服务端在维护态放行登录 + 仅 SYSTEM 通过），

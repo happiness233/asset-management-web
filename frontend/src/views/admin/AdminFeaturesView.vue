@@ -9,7 +9,7 @@
  *    并额外标出"实际生效"状态——否则子功能写着"启用"会让人以为开关坏了；
  *  · 填了预计恢复日的，到期由定时任务自动恢复（每 5 分钟扫一次），不必人盯。
  */
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   fetchAdminFeatures, updateFeature,
@@ -299,10 +299,23 @@ async function onMaintenanceEta(val: string | number | null) {
 /** 维护时段：到点自动开/关维护 */
 const windowStart = ref<string | null>(null)
 const windowEnd = ref<string | null>(null)
+/** 用户正在编辑时段输入框：此时轮询/load 的回填不能覆盖半截输入 */
+const windowEditing = ref(false)
 watch(() => maintenance.value, (m) => {
-  windowStart.value = m.windowStart ? String(m.windowStart).slice(0, 16) : null
-  windowEnd.value = m.windowEnd ? String(m.windowEnd).slice(0, 16) : null
+  if (windowEditing.value) return
+  // 后端下发完整秒格式（yyyy-MM-dd HH:mm:ss），必须与 el-date-picker 的
+  // value-format 一致，否则 picker 解析不了会显示空白。
+  windowStart.value = m.windowStart ? String(m.windowStart) : null
+  windowEnd.value = m.windowEnd ? String(m.windowEnd) : null
 }, { immediate: true })
+
+/** 已保存时段的可读文本：去掉秒，方便一眼核对起止时间 */
+const windowDisplay = computed(() => {
+  const s = maintenance.value.windowStart
+  const e = maintenance.value.windowEnd
+  if (!s || !e) return ''
+  return `${String(s).slice(0, 16)} → ${String(e).slice(0, 16)}`
+})
 
 async function saveWindow() {
   if (ro.disabled) return
@@ -429,7 +442,48 @@ async function restoreNow(row: FeatureRow) {
   }
 }
 
-onMounted(load)
+// ---- 维护态自动刷新 ----
+// 站点维护可由定时任务按"维护时段"自动开/关；管理页若只 pull 一次，
+// 管理员开着页面时会一直看到旧的"正常开放"，以为自动维护没生效。
+// 这里每 20 秒轻量拉一次维护态（只拉维护、不拉整个功能清单），
+// 状态翻转时给一条提示；保存中跳过，避免与自己的写操作结果打架。
+const MAINTENANCE_POLL_MS = 20_000
+let maintenanceTimer: number | undefined
+
+async function pollMaintenance() {
+  if (maintenanceSaving.value) return
+  // 页面在后台标签页时暂停，省掉无谓请求；重新可见时立即补拉一次
+  if (document.hidden) return
+  try {
+    const fresh = await fetchAdminMaintenance()
+    const was = maintenance.value.enabled
+    // 只更新展示字段；windowStart/End 的回填交给已有 watch
+    maintenance.value = fresh
+    if (fresh.enabled !== was) {
+      ElMessage({
+        type: fresh.enabled ? 'warning' : 'success',
+        message: fresh.enabled ? '维护时段已到，站点已进入维护中' : '维护时段结束，站点已恢复正常'
+      })
+    }
+  } catch {
+    // 静默失败：轮询不该因为偶发网络抖动弹一堆错误
+  }
+}
+
+function onVisibilityChange() {
+  if (!document.hidden) void pollMaintenance()
+}
+
+onMounted(() => {
+  void load()
+  maintenanceTimer = window.setInterval(pollMaintenance, MAINTENANCE_POLL_MS)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
+onUnmounted(() => {
+  if (maintenanceTimer !== undefined) window.clearInterval(maintenanceTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+})
 </script>
 
 <template>
@@ -487,17 +541,19 @@ onMounted(load)
             v-model="windowStart" type="datetime" value-format="YYYY-MM-DD HH:mm:ss"
             placeholder="开始时间" size="small" style="width: 210px"
             :disabled="ro.disabled || maintenanceSaving"
+            @focus="windowEditing = true" @blur="windowEditing = false"
           />
           <span class="mw-sep">至</span>
           <el-date-picker
             v-model="windowEnd" type="datetime" value-format="YYYY-MM-DD HH:mm:ss"
             placeholder="结束时间" size="small" style="width: 210px"
             :disabled="ro.disabled || maintenanceSaving"
+            @focus="windowEditing = true" @blur="windowEditing = false"
           />
           <el-button size="small" :loading="maintenanceSaving" :disabled="ro.disabled" @click="saveWindow">
             {{ windowStart && windowEnd ? '保存时段' : '清空时段' }}
           </el-button>
-          <span v-if="maintenance.windowStart" class="mw-state">已设置时段</span>
+          <span v-if="windowDisplay" class="mw-state" :title="windowDisplay">已设置：{{ windowDisplay }}</span>
         </div>
       </div>
     </div>
@@ -749,7 +805,16 @@ onMounted(load)
 .mw-hint { font-size: 12px; color: var(--ap-text-secondary); }
 .mw-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mw-sep { color: var(--ap-text-secondary); font-size: 12px; }
-.mw-state { font-size: 12px; color: #1d4ed8; }
+.mw-state {
+  font-size: 12px;
+  color: #1d4ed8;
+  background: rgba(29, 78, 216, .08);
+  border: 1px solid rgba(29, 78, 216, .18);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .start-alert { margin-bottom: 16px; }
 .preset-label { font-size: 12px; color: var(--ap-text-secondary); margin-bottom: 8px; }
 .preset-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
