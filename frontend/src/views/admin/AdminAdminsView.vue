@@ -34,6 +34,7 @@ import {
 } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { setMfaDeviceToken, clearMfaDeviceToken, isMfaDeviceTrusted, deviceLabel } from '@/utils/mfa-device'
+import PageHeader from '@/components/PageHeader.vue'
 import { qrDataUrl } from '@/utils/qr'
 
 /** el-table 的行类型是 DefaultRow，这里收窄成 AccountRow */
@@ -980,15 +981,11 @@ onMounted(async () => {
 <template>
   <div class="admin-admins">
     <div class="ap-card">
-      <div class="head ap-page-head">
-        <div>
-          <h2 class="ap-page-title">管理员</h2>
-          <p class="cell-sub ap-page-sub">
-            三级角色：系统管理员负责账号治理（可管理超管），超级管理员只能管理运营管理员，同级之间不可停用或删除；
-            运营管理员按模块授权，可设只读与数据范围，关键操作需双人复核。
-          </p>
-        </div>
-        <div class="head-actions ap-head-right">
+      <PageHeader
+        title="管理员"
+        desc="三级角色：系统管理员负责账号治理（可管理超管），超级管理员只能管理运营管理员，同级之间不可停用或删除；运营管理员按模块授权，可设只读与数据范围，关键操作需双人复核。"
+      >
+        <template #actions>
           <el-tag
             v-if="userStore.isSuperAdmin && !userStore.isSystemAdmin"
             size="small"
@@ -1020,8 +1017,8 @@ onMounted(async () => {
           <el-button v-if="userStore.isSystemAdmin" @click="openPolicy">安全策略</el-button>
           <el-button v-if="userStore.isSystemAdmin" @click="onGenerateRecovery">恢复码</el-button>
           <el-button type="primary" @click="openCreate">新增管理员</el-button>
-        </div>
-      </div>
+        </template>
+      </PageHeader>
 
       <el-table v-loading="loading" :data="rows" stripe class="ap-table" style="width: 100%">
         <el-table-column label="管理员" min-width="180">

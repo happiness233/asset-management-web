@@ -14,6 +14,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchAdminFeatures, updateFeature, type AdminFeatureVO, type FeatureState } from '@/api'
 import { loadFeatures } from '@/utils/features'
 import { useReadOnly } from '@/utils/readonly'
+import PageHeader from '@/components/PageHeader.vue'
 
 /** 只读演示账号：能看开关清单，不能调整/恢复（服务端 403） */
 const ro = useReadOnly()
@@ -311,14 +312,11 @@ onMounted(load)
 
 <template>
   <div class="admin-features" v-loading="loading">
-    <div class="page-head ap-page-head">
-      <div>
-        <h2 class="ap-page-title">功能开关</h2>
-        <p class="page-sub">
-          停用 / 只读会立刻在服务端生效；填了「预计恢复」的，到日期由定时任务自动恢复启用。
-        </p>
-      </div>
-      <div class="head-actions">
+    <PageHeader
+      title="功能开关"
+      desc="停用 / 只读会立刻在服务端生效；填了「预计恢复」的，到日期由定时任务自动恢复启用。"
+    >
+      <template #actions>
         <el-input
           v-model="keyword"
           class="search"
@@ -328,8 +326,8 @@ onMounted(load)
         />
         <el-button size="small" @click="toggleAll">{{ allExpanded ? '全部收起' : '全部展开' }}</el-button>
         <el-button size="small" @click="load">刷新</el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <el-tabs v-model="scopeTab" class="scope-tabs">
       <el-tab-pane :label="`前台功能 · ${tabCounts.PORTAL}`" name="PORTAL" />

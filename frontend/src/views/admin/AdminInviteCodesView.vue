@@ -20,6 +20,7 @@ import { exportToCsv, stampedName } from '@/utils/export'
 import { onMockDataChange } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useReadOnly } from '@/utils/readonly'
+import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 /** 账号级只读：能看邀请码清单，不能生成/作废/删除 */
@@ -43,6 +44,11 @@ const stat = computed(() => ({
   used: rows.value.filter((r) => r.status === 'USED').length,
   invalid: rows.value.filter((r) => r.status === 'VOID' || r.status === 'EXPIRED').length
 }))
+const headerStats = computed(() => [
+  { label: '未使用', value: stat.value.unused },
+  { label: '已使用', value: stat.value.used },
+  { label: '失效', value: stat.value.invalid }
+])
 
 async function load() {
   loading.value = true
@@ -216,16 +222,16 @@ onUnmounted(onMockDataChange(load))
 
 <template>
   <div class="admin-invite">
-    <div class="page-head ap-page-head">
-      <h2 class="ap-page-title">邀请码管理</h2>
-      <el-tag type="success" effect="plain">未使用 {{ stat.unused }}</el-tag>
-      <el-tag type="info" effect="plain">已使用 {{ stat.used }}</el-tag>
-      <el-tag v-if="stat.invalid" type="danger" effect="plain">失效 {{ stat.invalid }}</el-tag>
-      <div class="head-right ap-head-right">
+    <PageHeader
+      title="邀请码管理"
+      desc="生成企业注册邀请码，跟踪使用与失效状态"
+      :stats="headerStats"
+    >
+      <template #actions>
         <el-button @click="onExport">导出</el-button>
         <el-button type="primary" :disabled="ro.disabled" :title="ro.tip" @click="openGenerate">+ 生成邀请码</el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <el-alert
       type="info"

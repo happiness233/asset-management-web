@@ -72,6 +72,7 @@ declare module 'vue' {
     LeadFollowPanel: typeof import('./../components/LeadFollowPanel.vue')['default']
     ListingCard: typeof import('./../components/ListingCard.vue')['default']
     ListingPublishDialog: typeof import('./../components/ListingPublishDialog.vue')['default']
+    PageHeader: typeof import('./../components/PageHeader.vue')['default']
     RegionCascader: typeof import('./../components/RegionCascader.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']

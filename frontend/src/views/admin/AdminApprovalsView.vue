@@ -20,6 +20,7 @@ import {
   type ApprovalView
 } from '@/api'
 import { useUserStore } from '@/stores/user'
+import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 
@@ -113,17 +114,14 @@ function asApproval(row: unknown): ApprovalView {
 <template>
   <div class="approvals">
     <div class="ap-card">
-      <div class="head ap-page-head">
-        <div>
-          <h2 class="ap-page-title">敏感操作复核</h2>
-          <p class="cell-sub ap-page-sub">
-            删除 / 停用超级管理员、重置他人密码、清空业务数据，需第二人复核后才执行；发起人不能自批，30 分钟未处理自动过期。
-          </p>
-        </div>
-        <div class="ap-head-right">
+      <PageHeader
+        title="敏感操作复核"
+        desc="删除 / 停用超级管理员、重置他人密码、清空业务数据，需第二人复核后才执行；发起人不能自批，30 分钟未处理自动过期。"
+      >
+        <template #actions>
           <el-button @click="load">刷新</el-button>
-        </div>
-      </div>
+        </template>
+      </PageHeader>
 
       <div class="stat-row">
         <div class="stat-item">

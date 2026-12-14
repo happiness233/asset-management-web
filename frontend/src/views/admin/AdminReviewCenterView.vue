@@ -15,6 +15,7 @@ import {
   fetchReviewQueue, fetchReviewCounts, fetchEnterpriseApplications, onMockDataChange,
   type ReviewQueueRow, type ReviewQueueType, type EnterpriseApplication
 } from '@/api'
+import PageHeader from '@/components/PageHeader.vue'
 import AdminReviewDrawer from './components/AdminReviewDrawer.vue'
 import AdminAssetReviewView from './AdminAssetReviewView.vue'
 import AdminConsignmentPanel from './components/AdminConsignmentPanel.vue'
@@ -27,6 +28,12 @@ const queues = ref<Record<ReviewQueueType, ReviewQueueRow[]>>({
   identity: [], enterprise: [], asset: []
 })
 const counts = ref({ identity: 0, enterprise: 0, asset: 0, consignment: 0, total: 0 })
+const headerStats = computed(() => [
+  { label: '企业资质', value: counts.value.enterprise },
+  { label: '实名认证', value: counts.value.identity },
+  { label: '资产上架', value: counts.value.asset },
+  { label: '委托审核', value: counts.value.consignment }
+])
 
 /** 审核抽屉（企业资质 / 实名认证） */
 const drawerVisible = ref(false)
@@ -156,18 +163,11 @@ onUnmounted(() => { stop?.() })
 
 <template>
   <div class="review-center">
-    <div class="page-head ap-page-head">
-      <div>
-        <h2 class="ap-page-title">审核中心</h2>
-        <p class="sub ap-page-sub">四类待审统一入口；按等待时长排序，等得最久的排在最上面</p>
-      </div>
-      <div class="head-stats ap-stat-row">
-        <span class="stat"><b>{{ counts.enterprise }}</b>企业资质</span>
-        <span class="stat"><b>{{ counts.identity }}</b>实名认证</span>
-        <span class="stat"><b>{{ counts.asset }}</b>资产上架</span>
-        <span class="stat"><b>{{ counts.consignment }}</b>委托审核</span>
-      </div>
-    </div>
+    <PageHeader
+      title="审核中心"
+      desc="四类待审统一入口；按等待时长排序，等得最久的排在最上面"
+      :stats="headerStats"
+    />
 
     <el-tabs v-model="tab" class="tabs">
       <el-tab-pane v-for="t in TABS" :key="t.key" :name="t.key">

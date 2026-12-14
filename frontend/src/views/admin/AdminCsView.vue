@@ -5,7 +5,7 @@
  * 工单是事实源，回复落库后再用站内信通知用户；这里不做实时聊天。
  * 内部备注只在本页可见，用户端详情接口会过滤。
  */
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   fetchAdminCsTickets, fetchCsDetail, assignCsTicket, replyCsAsAdmin,
@@ -14,6 +14,7 @@ import {
 } from '@/api'
 import { connectCsSse, type CsSseEvent } from '@/utils/cs-sse'
 import { useReadOnly } from '@/utils/readonly'
+import PageHeader from '@/components/PageHeader.vue'
 
 /** 只读演示账号：能看工单与对话，不能认领/回复/关闭（服务端 403） */
 const ro = useReadOnly()
@@ -21,6 +22,7 @@ const ro = useReadOnly()
 const loading = ref(false)
 const rows = ref<CsTicketVO[]>([])
 const total = ref(0)
+const headerStats = computed(() => [{ label: '咨询总数', value: total.value }])
 const page = ref(1)
 const size = ref(20)
 const statusFilter = ref<CsStatus | ''>('')
@@ -175,13 +177,11 @@ onUnmounted(() => detachSse?.())
 
 <template>
   <div class="admin-cs">
-    <div class="page-head ap-page-head">
-      <h2 class="ap-page-title">客服工作台</h2>
-      <el-tag type="info" effect="plain">共 {{ total }} 条咨询</el-tag>
-      <div class="head-tools">
+    <PageHeader title="客服工作台" :stats="headerStats">
+      <template #actions>
         <el-button @click="load">刷新</el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <el-alert
       type="info"

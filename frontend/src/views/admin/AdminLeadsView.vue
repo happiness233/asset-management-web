@@ -20,6 +20,7 @@ import {
   type ListingStatus
 } from '@/api'
 import TypeTag from '@/components/TypeTag.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { exportToCsv, stampedName } from '@/utils/export'
 import { useUserStore } from '@/stores/user'
 import { thumbOf } from '@/utils/media'
@@ -345,12 +346,10 @@ onUnmounted(onMockDataChange(() => {
 
 <template>
   <div class="admin-leads">
-    <div class="page-head ap-page-head">
-      <h2 class="ap-page-title">线索管理</h2>
-      <p class="page-sub">
-        一个标的一张卡：点开可看到该标的的全部意向人并按时间排列，直接在详情内跟进、成交。
-      </p>
-    </div>
+    <PageHeader
+      title="线索管理"
+      desc="一个标的一张卡：点开可看到该标的的全部意向人并按时间排列，直接在详情内跟进、成交。"
+    />
 
     <!-- 顶部统计 -->
     <div class="stats ap-stat-row">

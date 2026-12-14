@@ -18,6 +18,7 @@ import {
 } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useReadOnly } from '@/utils/readonly'
+import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 /** 账号级只读：能看日志，不能清理（服务端也仅允许 SYSTEM） */
@@ -276,6 +277,11 @@ const stat = computed(() => ({
   ban: rows.value.filter((r) => r.type === 'BAN').length,
   del: rows.value.filter((r) => r.type === 'DELETE_ASSET' || r.type === 'PURGE_ASSET').length
 }))
+const headerStats = computed(() => [
+  { label: '日志总数', value: stat.value.total },
+  { label: '封禁', value: stat.value.ban },
+  { label: '删除', value: stat.value.del }
+])
 
 async function load() {
   loading.value = true
@@ -332,12 +338,12 @@ load()
 
 <template>
   <div class="admin-logs">
-    <div class="page-head ap-page-head">
-      <h2 class="ap-page-title">操作日志</h2>
-      <el-tag type="info" effect="plain">共 {{ stat.total }} 条</el-tag>
-      <el-tag v-if="stat.ban" type="danger" effect="plain">封禁 {{ stat.ban }}</el-tag>
-      <el-tag v-if="stat.del" type="warning" effect="plain">删除 {{ stat.del }}</el-tag>
-      <div class="head-tools">
+    <PageHeader
+      title="操作日志"
+      desc="记录后台关键写操作，支持按类型筛选、导出与按期清理"
+      :stats="headerStats"
+    >
+      <template #actions>
         <el-button v-if="userStore.isSystemAdmin" @click="onExportLogs">导出审计日志</el-button>
         <el-tooltip
           v-if="userStore.isSystemAdmin"
@@ -346,8 +352,8 @@ load()
         >
           <el-button type="danger" plain :disabled="ro.disabled" :title="ro.tip" @click="openPurge">清理日志</el-button>
         </el-tooltip>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <el-alert
       type="info"

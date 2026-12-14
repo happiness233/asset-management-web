@@ -13,6 +13,7 @@ import {
   type RegionStats, type RegionImportResult
 } from '@/api'
 import { useUserStore } from '@/stores/user'
+import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 const emptyStats: RegionStats = {
@@ -98,16 +99,14 @@ onMounted(load)
 
 <template>
   <div class="admin-regions">
-    <div class="page-head ap-page-head">
-      <div>
-        <h2 class="ap-page-title">区划数据</h2>
-        <p class="cell-sub ap-page-sub">
-          国标 GB/T 2260 行政区划（省 / 市州 / 区县）。当前库内已是全量数据，
-          正式环境请导入全量表；导入后前台筛选器与发布表单刷新即可生效。
-        </p>
-      </div>
-      <el-button @click="downloadTemplate">下载 CSV 模板</el-button>
-    </div>
+    <PageHeader
+      title="区划数据"
+      desc="国标 GB/T 2260 行政区划（省 / 市州 / 区县）。当前库内已是全量数据，正式环境请导入全量表；导入后前台筛选器与发布表单刷新即可生效。"
+    >
+      <template #actions>
+        <el-button @click="downloadTemplate">下载 CSV 模板</el-button>
+      </template>
+    </PageHeader>
 
     <div v-loading="loading" class="ap-card stat-card">
       <div class="stat"><b>{{ stats.total }}</b><span>总记录</span></div>

@@ -8,6 +8,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ListingPublishDialog from '@/components/ListingPublishDialog.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { ElMessage } from 'element-plus'
 import {
   fetchAuctionSessions, fetchAdminListingById, fetchAdminAuctionSignups,
@@ -34,6 +35,10 @@ const STATUS_TYPE: Record<string, string> = {
 const endingSoon = computed(() =>
   sessions.value.filter((s) => s.status === 'SIGNUP_OPEN' || s.status === 'SIGNUP_CLOSED').length
 )
+const headerStats = computed(() => [
+  { label: '场次', value: sessions.value.length },
+  { label: '报名中/待开拍', value: endingSoon.value }
+])
 
 async function load() {
   loading.value = true
@@ -110,19 +115,15 @@ async function submitQuickResult() {
 
 <template>
   <div class="auction-admin">
-    <div class="ap-card head ap-page-head">
-      <div>
-        <h2 class="ap-page-title">法拍管理</h2>
-        <p class="sub ap-page-sub">
-          卡片可直接编辑与录入法院裁定结果；完整公告条款与报名名单请进入详情核对。
-        </p>
-      </div>
-      <div class="stats ap-head-right">
-        <span><b>{{ sessions.length }}</b> 场次</span>
-        <span><b>{{ endingSoon }}</b> 报名中/待开拍</span>
+    <PageHeader
+      title="法拍管理"
+      desc="卡片可直接编辑与录入法院裁定结果；完整公告条款与报名名单请进入详情核对。"
+      :stats="headerStats"
+    >
+      <template #actions>
         <el-button type="primary" :disabled="ro.disabled" :title="ro.tip" @click="publishVisible = true">+ 新建法拍场次</el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div class="ap-card">
       <div class="sec-head ap-section-head">

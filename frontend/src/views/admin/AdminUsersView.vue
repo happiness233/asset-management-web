@@ -21,6 +21,7 @@ import { onMockDataChange } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useSensitiveReveal } from '@/composables/useSensitiveReveal'
 import AdminSentHistory from './components/AdminSentHistory.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { thumbOf, canPreviewImage } from '@/utils/media'
 import { useReadOnly } from '@/utils/readonly'
 
@@ -45,6 +46,10 @@ const pendingCount = computed(
   () => rows.value.filter((r) => r.identityStatus === 'PENDING').length
 )
 const bannedCount = computed(() => rows.value.filter((r) => r.status === 'DISABLED').length)
+const headerStats = computed(() => [
+  { label: '待实名审核', value: pendingCount.value },
+  { label: '已封禁', value: bannedCount.value }
+])
 
 async function load() {
   loading.value = true
@@ -537,11 +542,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
 
 <template>
   <div class="admin-users">
-    <div class="page-head ap-page-head">
-      <h2 class="ap-page-title">用户管理</h2>
-      <el-tag v-if="pendingCount" type="warning" effect="dark">待实名审核 {{ pendingCount }} 人</el-tag>
-      <el-tag v-if="bannedCount" type="danger" effect="plain">已封禁 {{ bannedCount }} 人</el-tag>
-    </div>
+    <PageHeader
+      title="用户管理"
+      desc="管理个人用户实名审核、封禁与账号状态"
+      :stats="headerStats"
+    />
 
     <!-- 筛选 -->
     <div class="ap-card filter ap-filter-card">

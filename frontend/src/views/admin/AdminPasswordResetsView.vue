@@ -15,6 +15,7 @@ import {
   type PasswordResetRowVO, type PasswordResetStatus
 } from '@/api'
 import { useReadOnly } from '@/utils/readonly'
+import PageHeader from '@/components/PageHeader.vue'
 
 /** 只读演示账号：能看待处理清单，不能核实/驳回/重新生成（服务端 403） */
 const ro = useReadOnly()
@@ -154,11 +155,10 @@ onMounted(load)
 
 <template>
   <div class="pr-page">
-    <h2 class="ap-page-title">密码找回</h2>
-    <p class="ap-page-sub">
-      人工核实：确认本人身份后生成一次性重置码，电话或当面告知；
-      短信自助：用户凭手机验证码自行重置，这里<b>只做留痕</b>，需把状态切到「全部」才看得到。
-    </p>
+    <PageHeader
+      title="密码找回"
+      desc="人工核实：确认本人身份后生成一次性重置码，电话或当面告知；短信自助：用户凭手机验证码自行重置，这里只做留痕，需把状态切到「全部」才看得到。"
+    />
 
     <el-alert
       type="info"

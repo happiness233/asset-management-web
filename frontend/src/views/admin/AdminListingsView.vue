@@ -21,6 +21,7 @@ import {
 } from '@/api'
 import TypeTag from '@/components/TypeTag.vue'
 import ListingPublishDialog from '@/components/ListingPublishDialog.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import RegionCascader from '@/components/RegionCascader.vue'
 import { onMockDataChange } from '@/api'
 import { useUserStore } from '@/stores/user'
@@ -132,6 +133,10 @@ function switchView(mode: 'list' | 'trash') {
 }
 
 const trashCount = computed(() => trashRows.value.length)
+const headerStats = computed(() => [
+  { label: '总资产', value: total.value },
+  { label: '回收站', value: trashCount.value }
+])
 
 function onSearch() {
   query.page = 1
@@ -551,9 +556,12 @@ async function onReleaseLock(row: ListingVO) {
 
 <template>
   <div class="admin-listings">
-    <div class="page-head ap-page-head">
-      <h2 class="ap-page-title">资产管理</h2>
-      <div class="head-right ap-head-right">
+    <PageHeader
+      title="资产管理"
+      desc="管理出售与招商资产，支持上下架与批量操作"
+      :stats="headerStats"
+    >
+      <template #actions>
         <el-radio-group v-model="viewMode" @change="(v: any) => switchView(v)">
           <el-radio-button value="list">资产列表</el-radio-button>
           <el-radio-button value="trash">回收站{{ trashCount ? ` (${trashCount})` : '' }}</el-radio-button>
@@ -561,8 +569,8 @@ async function onReleaseLock(row: ListingVO) {
         <el-button v-if="viewMode === 'list'" type="primary" :disabled="editLock.locked" :title="editLock.shortTip" @click="openCreate">
           {{ editLock.locked ? '新增已暂停' : '+ 新增资产' }}
         </el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- 回收站说明 -->
     <el-alert
