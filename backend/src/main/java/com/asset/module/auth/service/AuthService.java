@@ -149,6 +149,15 @@ public class AuthService {
             throw BusinessException.unauthorized(CREDENTIAL_ERROR);
         }
 
+        // 登录开关停用：普通账号拒绝，SYSTEM 管理员仍可登录进后台改开关（避免锁死）。
+        // 放在密码校验之后——密码错了仍返回统一凭据错误，不泄露开关状态。
+        // 匿名应急恢复通道 /auth/recover-system 不走这里，始终可用。
+        if (featureSwitch.blocks("SITE_LOGIN", "POST")
+                && !"SYSTEM".equals(user.getAdminRole())) {
+            loginLogService.record(user.getId(), username, ip, userAgent, false, "LOCKED");
+            throw new BusinessException(423, "登录暂不开放，请稍后再试；系统管理员仍可登录");
+        }
+
         // 密码已对，此处可以给出准确原因（不影响防枚举）
         if (user.getDeleted() != null && user.getDeleted() == 1) {
             loginLogService.record(user.getId(), username, ip, userAgent, false, "DISABLED");

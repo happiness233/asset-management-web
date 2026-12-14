@@ -2,6 +2,7 @@ package com.asset.security;
 
 import com.asset.module.admin.service.DeniedAuditLogger;
 import com.asset.module.feature.security.FeatureSwitchInterceptor;
+import com.asset.module.feature.security.MaintenanceInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -21,11 +22,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class SecurityWebMvcConfig implements WebMvcConfigurer {
 
     private final FeatureSwitchInterceptor featureSwitchInterceptor;
+    private final MaintenanceInterceptor maintenanceInterceptor;
     private final DeniedAuditLogger deniedAudit;
 
     public SecurityWebMvcConfig(FeatureSwitchInterceptor featureSwitchInterceptor,
+                                MaintenanceInterceptor maintenanceInterceptor,
                                 DeniedAuditLogger deniedAudit) {
         this.featureSwitchInterceptor = featureSwitchInterceptor;
+        this.maintenanceInterceptor = maintenanceInterceptor;
         this.deniedAudit = deniedAudit;
     }
 
@@ -34,8 +38,13 @@ public class SecurityWebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(new AdminPermissionInterceptor(deniedAudit))
                 .addPathPatterns("/api/admin/**")
                 .order(0);
-        registry.addInterceptor(featureSwitchInterceptor)
+        // 顺序：权限 → 维护 → 功能开关。维护中时非 SYSTEM 一律 423，
+        // 不必再判功能开关；SYSTEM 穿透后仍受功能开关约束。
+        registry.addInterceptor(maintenanceInterceptor)
                 .addPathPatterns("/api/**")
                 .order(1);
+        registry.addInterceptor(featureSwitchInterceptor)
+                .addPathPatterns("/api/**")
+                .order(2);
     }
 }

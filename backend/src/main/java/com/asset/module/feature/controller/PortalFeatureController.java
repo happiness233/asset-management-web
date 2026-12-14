@@ -34,4 +34,22 @@ public class PortalFeatureController {
     public R<List<FeatureDtos.PortalFeatureVO>> list() {
         return R.ok(service.portalList());
     }
+
+    /**
+     * 站点维护态（匿名可读）：前端启动时先问这一句，维护中就直接进全屏维护页。
+     *
+     * <p>只下发"是否在维护 + 原因 + 预计恢复"，不下发任何内部清单。
+     * 真正的拦截在服务端的 MaintenanceInterceptor——这里只是体验层。
+     */
+    @Operation(summary = "站点维护状态")
+    @GetMapping("/maintenance")
+    public R<FeatureDtos.PortalFeatureVO> maintenance() {
+        var row = service.maintenanceRow();
+        String reason = row == null ? null : row.getReason();
+        java.time.LocalDate eta = row == null ? null : row.getEta();
+        return R.ok(new FeatureDtos.PortalFeatureVO(
+                "SITE_MAINTENANCE",
+                service.inMaintenance() ? "ON" : "OFF",
+                reason, eta));
+    }
 }

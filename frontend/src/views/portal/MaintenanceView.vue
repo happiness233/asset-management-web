@@ -1,27 +1,38 @@
 <script setup lang="ts">
 /**
- * 功能维护页（v5.87）
+ * 站点 / 功能维护页（v5.87，v5.111 改全屏渐变视觉）
  *
- * 由路由守卫在功能被停用时跳进来，参数带 feature 码。
- * 文案统一「该功能升级维护中」，具体原因由后台填写，原样展示——
- * 运营不写原因时退回通用文案，不要露出空白。
+ * 两种进入方式：
+ *   1. 全站维护：SITE_MAINTENANCE 开启，路由守卫带到这里（无 feature 参数）；
+ *   2. 功能维护：某功能停用，路由守卫带 ?feature=功能码 进来。
+ * 原因与预计恢复由后台填写，原样展示；SYSTEM 管理员可穿透进后台关开关。
  */
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { fetchMaintenance } from '@/api'
 import { featureNotice, loadFeatures, FEATURE_LABELS } from '@/utils/features'
 
 const route = useRoute()
-const router = useRouter()
 const featureCode = computed(() => String(route.query.feature || ''))
+const isSiteWide = computed(() => !featureCode.value)
 const name = computed(() => FEATURE_LABELS[featureCode.value] || '该功能')
 const reason = ref('')
 const eta = ref('')
 
 onMounted(async () => {
-  await loadFeatures(true)
-  const notice = featureNotice(featureCode.value)
-  reason.value = notice?.reason || ''
-  eta.value = notice?.eta || ''
+  if (isSiteWide.value) {
+    // 全站维护：走专用接口读原因（portalFeatures 是"非ON"语义，不下发维护开关）
+    try {
+      const d = await fetchMaintenance()
+      reason.value = d?.reason || ''
+      eta.value = d?.eta ? String(d.eta) : ''
+    } catch { /* 读不到就用通用文案 */ }
+  } else {
+    await loadFeatures(true)
+    const notice = featureNotice(featureCode.value)
+    reason.value = notice?.reason || ''
+    eta.value = notice?.eta || ''
+  }
 })
 
 function reload() {
@@ -30,89 +41,74 @@ function reload() {
 </script>
 
 <template>
-  <div class="maintenance ap-card">
-    <div class="mt-icon">!</div>
-    <h2 class="mt-title">该功能升级维护中</h2>
-    <p class="mt-sub">
-      {{ reason ? `${name}暂时无法使用，具体原因见下方说明。` : `${name}正在迭代，恢复后可继续使用。` }}
-    </p>
-
-    <div v-if="reason" class="mt-box">
-      <span class="mt-label">说明</span>
-      <span class="mt-text">{{ reason }}</span>
-    </div>
-    <div v-if="eta" class="mt-box">
-      <span class="mt-label">预计恢复</span>
-      <span class="mt-text">{{ eta }}</span>
+  <div class="maint">
+    <div class="maint-top">
+      <div class="logo"><span class="m">资</span>资产处置平台</div>
+      <span class="en">SERVICE MAINTENANCE</span>
     </div>
 
-    <div class="mt-actions">
-      <el-button type="primary" @click="router.push('/')">返回首页</el-button>
-      <el-button @click="reload">刷新试试</el-button>
+    <div class="maint-body">
+      <div class="gear" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="8" stroke="currentColor" stroke-width="2"/>
+          <path d="M24 6v6M24 36v6M6 24h6M36 24h6M11 11l4 4M33 33l4 4M37 11l-4 4M15 33l-4 4"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1 class="title">{{ isSiteWide ? '系统升级维护中' : `${name}升级维护中` }}</h1>
+      <p class="sub">
+        为提供更稳定的服务，平台正在进行系统维护，期间暂时无法访问。<br>
+        感谢您的耐心等待，我们将尽快恢复。
+      </p>
+      <div v-if="eta" class="eta">预计恢复时间：{{ eta }}</div>
+      <div v-if="reason" class="reason">{{ reason }}</div>
+      <button class="refresh" @click="reload">刷新页面</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.maintenance {
-  max-width: 560px;
-  margin: 64px auto;
-  padding: 32px 36px 28px;
-  text-align: center;
+.maint {
+  position: fixed; inset: 0; z-index: 9999;
+  background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #3b82f6 100%);
+  color: #fff; display: flex; flex-direction: column; overflow: auto;
 }
-
-.mt-icon {
-  width: 44px;
-  height: 44px;
-  margin: 0 auto 14px;
-  border-radius: 50%;
-  background: #fff7ed;
-  color: #c2410c;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 44px;
+.maint-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px 28px;
 }
-
-.mt-title {
-  margin: 0 0 8px;
-  font-size: 18px;
-  font-weight: 600;
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.logo .m {
+  width: 26px; height: 26px; border-radius: 6px; background: rgba(255,255,255,.2);
+  display: grid; place-items: center; font-size: 14px;
 }
-
-.mt-sub {
-  margin: 0 0 18px;
-  font-size: 13px;
-  color: var(--ap-text-secondary);
+.en { font-size: 12px; opacity: .7; letter-spacing: 1px; }
+.maint-body {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center;
+  padding: 30px 24px 60px;
 }
-
-.mt-box {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  text-align: left;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  border: 1px solid var(--ap-border);
-  border-radius: 8px;
-  background: #fafbfc;
-  font-size: 13px;
-  line-height: 1.6;
+.gear {
+  width: 76px; height: 76px; border: 2px solid rgba(255,255,255,.5);
+  border-radius: 50%; display: grid; place-items: center; margin-bottom: 22px;
 }
-
-.mt-label {
-  flex: 0 0 64px;
-  color: var(--ap-text-secondary);
+.gear svg { width: 40px; height: 40px; }
+.title { font-size: 28px; font-weight: 700; letter-spacing: 1px; margin: 0 0 12px; }
+.sub { font-size: 14px; opacity: .88; line-height: 1.9; margin: 0 0 18px; }
+.eta {
+  font-size: 13px; background: rgba(255,255,255,.14);
+  padding: 8px 22px; border-radius: 20px; margin-bottom: 12px;
 }
-
-.mt-text {
-  flex: 1;
-  color: var(--ap-text-primary);
+.reason {
+  font-size: 13px; opacity: .85; max-width: 560px; line-height: 1.7; margin-bottom: 22px;
 }
-
-.mt-actions {
-  margin-top: 18px;
-  display: flex;
-  gap: 10px;
-  justify-content: center;
+.refresh {
+  background: #fff; color: #1d4ed8; border: none; cursor: pointer;
+  padding: 11px 28px; border-radius: 8px; font-size: 14px; font-weight: 600;
+}
+.refresh:hover { background: #eff6ff; }
+@media (max-width: 640px) {
+  .title { font-size: 22px; }
+  .sub { font-size: 13px; }
 }
 </style>

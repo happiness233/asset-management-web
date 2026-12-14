@@ -4,11 +4,12 @@
  *
  * 账号来自数据库，由 POST /api/auth/login 校验并返回 token。
  */
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { recoverSystemAccount, requestMyUnban } from '@/api'
+import { loadFeatures, featureLock } from '@/utils/features'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,12 +19,21 @@ const formRef = ref<FormInstance>()
 const loading = ref(false)
 const form = ref({ username: '', password: '' })
 
+/** 登录开关：停用时锁按钮显示「暂不开放」；管理员应急恢复入口始终保留 */
+const loginLock = computed(() => featureLock('SITE_LOGIN'))
+onMounted(() => { void loadFeatures() })
+
 const rules: FormRules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
 async function onLogin() {
+  // 开关兜底：按钮已禁用，但缓存过期/状态刚变时仍要拦一道
+  if (loginLock.value.locked) {
+    ElMessage.warning(loginLock.value.shortTip || '登录暂不开放')
+    return
+  }
   if (!formRef.value) return
   await formRef.value.validate(async (valid) => {
     if (!valid) return
@@ -154,9 +164,17 @@ async function submitUnban() {
           </el-input>
         </el-form-item>
 
-        <el-button type="primary" size="large" class="submit" :loading="loading" @click="onLogin">
-          登 录
+        <el-button
+          type="primary" size="large" class="submit"
+          :loading="loading" :disabled="loginLock.locked" :title="loginLock.bannerTip"
+          @click="onLogin"
+        >
+          {{ loginLock.locked ? '暂不开放' : '登 录' }}
         </el-button>
+        <div v-if="loginLock.locked" class="login-notice">
+          {{ loginLock.bannerTip || '登录暂不开放，系统管理员仍可登录' }}
+          <br>管理员可点下方「管理员应急恢复」或联系平台开通。
+        </div>
       </el-form>
 
       <!-- 注册已接通真实接口，两种模式下都保留入口 -->
@@ -358,5 +376,17 @@ async function submitUnban() {
 
 .back a:hover {
   color: var(--ap-primary);
+}
+
+.login-notice {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
 }
 </style>

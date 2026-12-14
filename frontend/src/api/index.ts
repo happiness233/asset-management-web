@@ -4219,6 +4219,11 @@ export function fetchPortalFeatures(): Promise<PortalFeatureVO[]> {
     return request<PortalFeatureVO[]>({ url: '/portal/features', method: 'get' })
 }
 
+/** 站点维护态（匿名可读）：维护中时前端据此直接进全屏维护页 */
+export function fetchMaintenance(): Promise<PortalFeatureVO> {
+  return request<PortalFeatureVO>({ url: '/portal/maintenance', method: 'get' })
+}
+
 export function fetchAdminFeatures(): Promise<AdminFeatureVO[]> {
   return request<AdminFeatureVO[]>({ url: '/admin/features', method: 'get' })
 }

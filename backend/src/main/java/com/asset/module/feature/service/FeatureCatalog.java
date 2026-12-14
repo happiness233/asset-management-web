@@ -151,10 +151,18 @@ public final class FeatureCatalog {
             // 必须保留 SYSTEM 穿透或应急入口，否则关掉后管理员也进不来改。
             new Def("SITE_ACCESS", "站点准入", null, SCOPE_PORTAL,
                     "站点入口总闸：注册、登录、维护页等准入控制的父级；停用后下辖入口一并失效", TABS_PORTAL),
-            new Def("REGISTER_PERSONAL", "用户注册", "SITE_ACCESS", SCOPE_PORTAL,
+            new Def("REGISTER_CONTROL", "注册停用", "SITE_ACCESS", SCOPE_PORTAL,
+                    "注册入口的分组总闸：下辖个人 / 企业注册，停用时两类注册一并关闭", TABS_PORTAL),
+            new Def("REGISTER_PERSONAL", "用户注册", "REGISTER_CONTROL", SCOPE_PORTAL,
                     "个人账号注册入口；停用后个人不能注册，登录与已有账号不受影响", TABS_PORTAL),
-            new Def("REGISTER_ENTERPRISE", "企业注册", "SITE_ACCESS", SCOPE_PORTAL,
+            new Def("REGISTER_ENTERPRISE", "企业注册", "REGISTER_CONTROL", SCOPE_PORTAL,
                     "企业账号注册入口；停用后企业不能注册，登录与已有企业账号不受影响", TABS_PORTAL),
+            // 登录停用后 SYSTEM 仍可登录（进后台改开关），匿名应急恢复通道照常可用。
+            new Def("SITE_LOGIN", "登录", "SITE_ACCESS", SCOPE_PORTAL,
+                    "账号登录入口；停用后普通账号不能登录，SYSTEM 管理员与应急恢复通道不受影响", TABS_PORTAL),
+            // 维护页用 ON 表示"维护中、全站不可访问"（与"停用=OFF"反向，因为它本身就是个开关动作）。
+            new Def("SITE_MAINTENANCE", "维护页", "SITE_ACCESS", SCOPE_PORTAL,
+                    "站点维护模式；启用后全站进入维护页，SYSTEM 管理员可穿透访问", TABS_PORTAL),
 
             // ---- 用户中心（个人）：委托 / 认证 / 客服 / 资料 ----
             new Def("USER_CENTER", "用户", null, SCOPE_PORTAL,

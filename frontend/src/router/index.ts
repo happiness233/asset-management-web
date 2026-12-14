@@ -4,6 +4,7 @@ import { useUserStore } from '@/stores/user'
 import { hasAdminPermission, getAdminViewMode,
   type AdminPermission } from '@/api'
 import { loadFeatures, isFeatureOff, featureForRole } from '@/utils/features'
+import { fetchMaintenance } from '@/api'
 
 /**
  * 路由结构（MVP 一个工程、两个路由区）
@@ -97,6 +98,16 @@ const router = createRouter({
 /** 全局前置守卫：登录与角色校验 */
 router.beforeEach(async (to) => {
   const userStore = useUserStore()
+
+  // 全站维护：路由层面先把人带到维护页（服务端拦截器仍会把 API 请求 423）。
+  // 放行维护页本身避免死循环；SYSTEM 管理员穿透，才能进后台把开关关掉。
+  // 查询失败按"未维护"处理——接口抖动不该让整站变成维护页。
+  if (to.path !== '/maintenance' && !userStore.isSystemAdmin) {
+    try {
+      const mt = await fetchMaintenance()
+      if (mt?.state === 'ON') return { path: '/maintenance' }
+    } catch { /* 读不到就按正常访问 */ }
+  }
 
   if (to.meta.requiresAuth && !userStore.isLogin) {
     return { path: '/login', query: { redirect: to.fullPath } }
