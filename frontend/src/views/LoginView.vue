@@ -19,13 +19,27 @@ const formRef = ref<FormInstance>()
 const loading = ref(false)
 const form = ref({ username: '', password: '' })
 
-/** 登录开关：停用时锁按钮显示「暂不开放」；管理员应急恢复入口始终保留 */
+/** 登录开关：停用时主登录按钮锁显示「暂不开放」，改用下方独立的管理员入口 */
 const loginLock = computed(() => featureLock('SITE_LOGIN'))
 onMounted(() => { void loadFeatures() })
 
 const rules: FormRules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
+
+/** 登录成功后的路由分流：主登录与管理入口共用 */
+function afterLogin(res: Awaited<ReturnType<typeof userStore.login>>) {
+  ElMessage.success(`欢迎回来，${res.user.nickname}`)
+  const redirect = route.query.redirect as string | undefined
+  if (redirect) {
+    router.push(redirect)
+  } else if (res.user.adminRole === 'SYSTEM') {
+    // 职责分离：系统管理员登录后直接进入账号治理页，而不是业务工作台
+    router.push('/admin/admins')
+  } else {
+    router.push(res.user.role === 'ADMIN' ? '/admin/dashboard' : '/')
+  }
 }
 
 async function onLogin() {
@@ -39,23 +53,43 @@ async function onLogin() {
     if (!valid) return
     loading.value = true
     try {
-      const res = await userStore.login(form.value.username, form.value.password)
-      ElMessage.success(`欢迎回来，${res.user.nickname}`)
-      const redirect = route.query.redirect as string | undefined
-      if (redirect) {
-        router.push(redirect)
-      } else if (res.user.adminRole === 'SYSTEM') {
-        // 职责分离：系统管理员登录后直接进入账号治理页，而不是业务工作台
-        router.push('/admin/admins')
-      } else {
-        router.push(res.user.role === 'ADMIN' ? '/admin/dashboard' : '/')
-      }
+      afterLogin(await userStore.login(form.value.username, form.value.password))
     } catch (e) {
       ElMessage.error((e as Error).message || '登录失败')
     } finally {
       loading.value = false
     }
   })
+}
+
+// ---------------- 系统管理员专用登录（登录开关停用时进后台改开关） ----------------
+// 与「管理员应急恢复」彻底分开：这个是正常登录（只走 /auth/login），
+// 应急恢复是忘记密码/被锁定时的双人重置密码。后端对 SITE_LOGIN 停用时仍放行 SYSTEM，
+// 普通账号即使填进这里也会被 423 拒绝——所以入口可以公开，能力仅限 SYSTEM。
+const adminLoginVisible = ref(false)
+const adminLoading = ref(false)
+const adminForm = ref({ username: '', password: '' })
+
+async function onAdminLogin() {
+  if (!adminForm.value.username.trim() || !adminForm.value.password) {
+    ElMessage.warning('请输入系统管理员账号与密码')
+    return
+  }
+  adminLoading.value = true
+  try {
+    const res = await userStore.login(adminForm.value.username, adminForm.value.password)
+    if (res.user.adminRole !== 'SYSTEM') {
+      ElMessage.error('该入口仅供系统管理员（SYSTEM）使用')
+      await userStore.logout()
+      return
+    }
+    adminLoginVisible.value = false
+    afterLogin(res)
+  } catch (e) {
+    ElMessage.error((e as Error).message || '管理员登录失败')
+  } finally {
+    adminLoading.value = false
+  }
 }
 
 // ---------------- 应急恢复（SYSTEM 被锁死时的离线双人恢复） ----------------
@@ -172,9 +206,14 @@ async function submitUnban() {
           {{ loginLock.locked ? '暂不开放' : '登 录' }}
         </el-button>
         <div v-if="loginLock.locked" class="login-notice">
-          {{ loginLock.bannerTip || '登录暂不开放，系统管理员仍可登录' }}
-          <br>管理员可点下方「管理员应急恢复」或联系平台开通。
+          {{ loginLock.bannerTip || '登录暂不开放' }}
+          <br>系统管理员请使用下方「系统管理员登录」进入后台调整。
         </div>
+        <el-button
+          v-if="loginLock.locked"
+          text type="primary" class="admin-login-link"
+          @click="adminLoginVisible = true"
+        >系统管理员登录 →</el-button>
       </el-form>
 
       <!-- 注册已接通真实接口，两种模式下都保留入口 -->
@@ -202,6 +241,25 @@ async function submitUnban() {
         </el-button>
       </div>
     </div>
+
+    <!-- 系统管理员专用登录：登录开关停用时进后台改开关，与应急恢复（重置密码）分开 -->
+    <el-dialog v-model="adminLoginVisible" title="系统管理员登录" width="440px" align-center class="ap-modal">
+      <el-alert type="info" :closable="false" class="admin-login-tip">
+        <template #title>仅系统管理员（SYSTEM）可用；用于站点登录停用时进入后台调整开关。</template>
+      </el-alert>
+      <el-form label-width="88px" @keyup.enter="onAdminLogin">
+        <el-form-item label="管理员账号">
+          <el-input v-model="adminForm.username" placeholder="SYSTEM 管理员登录账号" autocomplete="username" />
+        </el-form-item>
+        <el-form-item label="密码">
+          <el-input v-model="adminForm.password" type="password" show-password placeholder="请输入密码" autocomplete="current-password" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="adminLoginVisible = false">取消</el-button>
+        <el-button type="primary" :loading="adminLoading" @click="onAdminLogin">登录</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 应急恢复：恢复码 + 另一名高级管理员（双人） -->
     <el-dialog v-model="recoverVisible" title="管理员应急恢复" width="560px" align-center class="ap-modal">
@@ -389,4 +447,10 @@ async function submitUnban() {
   line-height: 1.7;
   text-align: center;
 }
+.admin-login-link {
+  display: block;
+  margin: 10px auto 0;
+  font-size: 13px;
+}
+.admin-login-tip { margin-bottom: 16px; }
 </style>
