@@ -108,6 +108,8 @@ async function load() {
       const res = await fetchAdminListings({
         keyword: query.keyword || undefined,
         publishType: query.publishType || undefined,
+        // 资产与发布只管出售/招商；法拍由「法拍管理」页展示
+        excludeForeclosure: true,
         category: query.category || undefined,
         provinceCode: query.provinceCode || undefined,
       cityCode: query.cityCode || undefined,
@@ -596,7 +598,6 @@ async function onReleaseLock(row: ListingVO) {
       <el-select v-model="query.publishType" placeholder="发布形式" clearable style="width: 130px" @change="onSearch">
         <el-option label="出售" value="SALE" />
         <el-option label="招商" value="INVEST" />
-        <el-option label="法拍" value="FORECLOSURE" />
       </el-select>
       <el-select v-model="query.category" placeholder="资产类型" clearable style="width: 140px" @change="onSearch">
         <el-option v-for="(label, code) in CATEGORY_LABELS" :key="code" :label="label" :value="code" />
@@ -712,16 +713,8 @@ async function onReleaseLock(row: ListingVO) {
           <div class="ap-tile__foot">
             <el-button text type="primary" size="small" :disabled="editLock.locked" :title="editLock.shortTip" @click="openEdit(asListing(row))">编辑</el-button>
 
-            <!-- 法拍：只提供场次入口，不进入上架 / 成交链路 -->
-            <el-button
-              v-if="row.publishType === 'FORECLOSURE'"
-              text
-              type="primary"
-              size="small" @click="router.push({ path: '/admin/auctions', query: { listing: String(row.id) } })"
-            >场次与报名</el-button>
-
             <!-- 企业 / 委托资产未通过审核：平台只审核待办或督促催办，不代替发布主体提交 -->
-            <template v-else-if="auditState(row) !== 'NONE'">
+            <template v-if="auditState(row) !== 'NONE'">
               <el-button
                 v-if="auditState(row) === 'PENDING'"
                 text

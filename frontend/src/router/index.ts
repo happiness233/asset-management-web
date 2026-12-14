@@ -67,7 +67,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'asset-review', redirect: (to) => ({ path: '/admin/reviews', query: { ...to.query, tab: 'asset' } }) },
       { path: 'listings', name: 'AdminListings', component: () => import('@/views/admin/AdminListingsView.vue'), meta: { title: '资产与发布', perm: 'ASSET', business: true } },
       { path: 'leads', name: 'AdminLeads', component: () => import('@/views/admin/AdminLeadsView.vue'), meta: { title: '线索管理', perm: 'LEAD', business: true } },
-      { path: 'auctions', name: 'AdminAuctions', component: () => import('@/views/admin/AdminAuctionView.vue'), meta: { title: '法拍场次与报名', perm: 'AUCTION', business: true } },
+      { path: 'auctions', name: 'AdminAuctions', component: () => import('@/views/admin/AdminAuctionView.vue'), meta: { title: '法拍管理', perm: 'AUCTION', business: true } },
       { path: 'auctions/:id', name: 'AdminAuctionDetail', component: () => import('@/views/admin/AdminAuctionDetailView.vue'), meta: { title: '法拍场次详情', perm: 'AUCTION', business: true } },
       { path: 'leads/:listingId', name: 'AdminLeadDetail', component: () => import('@/views/admin/AdminLeadDetailView.vue'), meta: { title: '标的线索详情', perm: 'LEAD', business: true } },
       // 用户 / 企业属于「账号治理」：治理模式下同样可用，不加 business 标记

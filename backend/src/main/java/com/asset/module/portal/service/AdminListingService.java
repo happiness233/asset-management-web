@@ -127,7 +127,8 @@ public class AdminListingService {
     public PageData<AdminListingVO> list(String publishType, String category, String status,
                                          String reviewStatus, String keyword,
                                          String cityCode, String districtCode,
-                                         boolean includeDeleted, Integer page, Integer size) {
+                                         boolean includeDeleted, boolean excludeForeclosure,
+                                         Integer page, Integer size) {
         int pageNo = page == null || page < 1 ? 1 : page;
         int pageSize = size == null || size < 1 ? 10 : Math.min(size, 100);
 
@@ -137,6 +138,9 @@ public class AdminListingService {
         // 回收站必须绕开 @TableLogic（它会把 deleted=1 全过滤掉）
         if (includeDeleted) {
             List<Listing> rows = filterByScope(listingMapper.selectDeleted(), scope);
+            if (excludeForeclosure) {
+                rows = rows.stream().filter(l -> !"FORECLOSURE".equals(l.getPublishType())).toList();
+            }
             return PageData.of(toVOList(rows), rows.size(), 1, Math.max(rows.size(), 1));
         }
 
@@ -146,6 +150,8 @@ public class AdminListingService {
             wrapper.apply(scope.existsFor("asset_id"));
         }
         if (notBlank(publishType)) wrapper.eq(Listing::getPublishType, publishType);
+        // 资产与发布只管出售/招商；法拍由「法拍管理」页按场次展示，不在这里出卡片
+        if (excludeForeclosure) wrapper.ne(Listing::getPublishType, "FORECLOSURE");
         if (notBlank(status)) wrapper.eq(Listing::getStatus, status);
         if (notBlank(reviewStatus)) wrapper.eq(Listing::getReviewStatus, reviewStatus);
 

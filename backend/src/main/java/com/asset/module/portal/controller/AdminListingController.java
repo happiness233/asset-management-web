@@ -59,10 +59,11 @@ public class AdminListingController {
             @RequestParam(required = false) String cityCode,
             @RequestParam(required = false) String districtCode,
             @RequestParam(required = false, defaultValue = "false") boolean includeDeleted,
+            @RequestParam(required = false, defaultValue = "false") boolean excludeForeclosure,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         return R.ok(service.list(publishType, category, status, reviewStatus, keyword,
-                cityCode, districtCode, includeDeleted, page, size));
+                cityCode, districtCode, includeDeleted, excludeForeclosure, page, size));
     }
 
     @Operation(summary = "后台发布详情", description = "含审核备注 / 下架原因 / 发布主体 / 权属材料")

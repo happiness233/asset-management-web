@@ -64,7 +64,7 @@ function goDetail(s: AuctionSessionView) {
   <div class="auction-admin">
     <div class="ap-card head ap-page-head">
       <div>
-        <h2 class="ap-page-title">法拍场次与报名</h2>
+        <h2 class="ap-page-title">法拍管理</h2>
         <p class="sub ap-page-sub">
           点击场次卡片进入详情，查看公告条款、报名名单并录入法院裁定结果。
         </p>

@@ -27,7 +27,7 @@ const props = withDefaults(
      * false → 平台运营发布，直接生效
      */
     requireReview?: boolean
-    /** 锁定发布形式：从「法拍场次与报名」新建时固定为 FORECLOSURE */
+    /** 锁定发布形式：从「法拍管理」新建时固定为 FORECLOSURE */
     fixedPublishType?: PublishType
     /** 隐藏「法拍」选项：资产与发布只负责出售 / 招商 */
     excludeForeclosure?: boolean
@@ -387,7 +387,7 @@ async function onSubmit() {
         show-icon
         :title="requireReview
           ? '该企业账号不具备法拍发布主体资格；历史法拍记录只能下架或由平台辅助机构接管。'
-          : '该记录为法拍标的，条款与场次请到「法拍场次与报名」维护。'"
+          : '该记录为法拍标的，条款与场次请到「法拍管理」维护。'"
         class="entry-tip"
       />
       <el-alert

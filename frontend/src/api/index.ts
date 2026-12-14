@@ -1239,6 +1239,8 @@ export function fetchMyOverview(accountId: number): Promise<MyOverview> {
 // ===================================================================
 export interface ListingQuery {
   publishType?: PublishType
+  /** 资产与发布列表排除法拍（法拍由「法拍管理」页按场次展示） */
+  excludeForeclosure?: boolean
   category?: AssetCategory
   /** 旧版单级地区（兼容保留） */
   region?: Region
@@ -3501,6 +3503,7 @@ export function fetchAdminListings(query: ListingQuery = {}): Promise<PageData<L
       method: 'get',
       params: {
         publishType: query.publishType,
+        excludeForeclosure: query.excludeForeclosure,
         category: query.category,
         status: query.status || undefined,
         keyword: query.keyword,
