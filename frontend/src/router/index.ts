@@ -65,7 +65,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'reviews', name: 'AdminReviews', component: () => import('@/views/admin/AdminReviewCenterView.vue'), meta: { title: '审核中心', perm: 'REVIEW', business: true } },
       // 资产审核已并入「审核中心」，旧链接保留重定向，避免书签/外链 404
       { path: 'asset-review', redirect: (to) => ({ path: '/admin/reviews', query: { ...to.query, tab: 'asset' } }) },
-      { path: 'listings', name: 'AdminListings', component: () => import('@/views/admin/AdminListingsView.vue'), meta: { title: '资产与发布', perm: 'ASSET', business: true } },
+      { path: 'listings', name: 'AdminListings', component: () => import('@/views/admin/AdminListingsView.vue'), meta: { title: '资产管理', perm: 'ASSET', business: true } },
       { path: 'leads', name: 'AdminLeads', component: () => import('@/views/admin/AdminLeadsView.vue'), meta: { title: '线索管理', perm: 'LEAD', business: true } },
       { path: 'auctions', name: 'AdminAuctions', component: () => import('@/views/admin/AdminAuctionView.vue'), meta: { title: '法拍管理', perm: 'AUCTION', business: true } },
       { path: 'auctions/:id', name: 'AdminAuctionDetail', component: () => import('@/views/admin/AdminAuctionDetailView.vue'), meta: { title: '法拍场次详情', perm: 'AUCTION', business: true } },

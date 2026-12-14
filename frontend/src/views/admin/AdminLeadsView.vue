@@ -261,7 +261,7 @@ async function markInvalid(row: LeadVO) {
 
 /**
  * 线索成交：直接锁定资产为已成交
- * 不需要再跑去「资产与发布」确认，避免两步操作不一致。
+ * 不需要再跑去「资产管理」确认，避免两步操作不一致。
  */
 async function onDealByLead(row: LeadVO) {
   const tip =

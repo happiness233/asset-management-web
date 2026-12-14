@@ -35,7 +35,7 @@ export interface PermissionMeta {
 
 export const ADMIN_PERMISSIONS: PermissionMeta[] = [
   { key: 'REVIEW', label: '审核中心', desc: '企业资质、实名认证、资产上架审核', route: '/admin/reviews' },
-  { key: 'ASSET', label: '资产与发布', desc: '上下架、成交、删除、回收站', route: '/admin/listings' },
+  { key: 'ASSET', label: '资产管理', desc: '上下架、成交、删除、回收站', route: '/admin/listings' },
   { key: 'LEAD', label: '线索管理', desc: '跟进、分配、成交、删除线索', route: '/admin/leads' },
   { key: 'AUCTION', label: '法拍场次', desc: '场次发布、报名审核、结果录入', route: '/admin/auctions' },
   { key: 'USER', label: '用户管理', desc: '实名审核、封禁解封、账号注销', route: '/admin/users' },

@@ -1239,7 +1239,7 @@ export function fetchMyOverview(accountId: number): Promise<MyOverview> {
 // ===================================================================
 export interface ListingQuery {
   publishType?: PublishType
-  /** 资产与发布列表排除法拍（法拍由「法拍管理」页按场次展示） */
+  /** 资产管理列表排除法拍（法拍由「法拍管理」页按场次展示） */
   excludeForeclosure?: boolean
   category?: AssetCategory
   /** 旧版单级地区（兼容保留） */
@@ -3488,7 +3488,7 @@ export function fetchReviewTarget(accountId: number): Promise<AccountRow> {
 }
 
 // ===================================================================
-//  后台资产与发布 · 真实接口（v5.42）
+//  后台资产管理 · 真实接口（v5.42）
 //
 //  发布 / 编辑 / 上下架 / 审核 / 回收站。服务端三条硬约束：
 //    ① 企业·委托资产未审核通过不得直接上架；
@@ -3518,7 +3518,7 @@ export function fetchAdminListings(query: ListingQuery = {}): Promise<PageData<L
 /**
  * 发布 / 编辑（真实模式：POST /api/admin/listings）
  *
- * 资产与发布两张表一起写，但**资产只建一次**：改价、上下架都不会产生新资产。
+ * 资产管理两张表一起写，但**资产只建一次**：改价、上下架都不会产生新资产。
  */
 export function saveListing(
   payload: Partial<ListingVO> & { id?: number; ownerAccountId?: number }

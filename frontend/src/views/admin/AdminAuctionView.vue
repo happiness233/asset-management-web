@@ -2,16 +2,18 @@
 /**
  * 后台：法拍场次列表
  *
- * 列表只做"找场次"：卡片整卡点击进入详情，报名名单、录入结果、编辑、
- * 重新开拍、删除都在详情页，避免列表页同时铺场次与报名两张长表。
+ * 列表以场次卡片为主：卡片可快捷编辑与录入结果（弹窗），整卡点击进详情
+ * 查看公告条款与报名名单；重新开拍、删除等仍在详情页，避免列表页过长。
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ListingPublishDialog from '@/components/ListingPublishDialog.vue'
+import { ElMessage } from 'element-plus'
 import {
-  fetchAuctionSessions, onMockDataChange,
+  fetchAuctionSessions, fetchAdminListingById, fetchAdminAuctionSignups,
+  recordAuctionResult, onMockDataChange,
   AUCTION_STATUS_LABELS,
-  type AuctionSessionView
+  type AuctionSessionView, type AuctionSignup, type ListingVO, type AuctionOutcome
 } from '@/api'
 import { thumbOf } from '@/utils/media'
 import { useReadOnly } from '@/utils/readonly'
@@ -58,6 +60,52 @@ onUnmounted(() => { stop?.() })
 function goDetail(s: AuctionSessionView) {
   void router.push(`/admin/auctions/${s.id}`)
 }
+
+// ---------------- 卡片快捷操作：编辑 / 录入结果 ----------------
+const editVisible = ref(false)
+const editingListing = ref<ListingVO | null>(null)
+
+async function onQuickEdit(s: AuctionSessionView) {
+  if (ro.disabled) return
+  const listing = await fetchAdminListingById(s.listingId)
+  if (!listing) {
+    ElMessage.error('关联的法拍公告不存在或已删除，无法编辑')
+    return
+  }
+  editingListing.value = listing
+  editVisible.value = true
+}
+
+const resultVisible = ref(false)
+const resultForm = ref<{ sessionId: number; outcome: AuctionOutcome; dealPrice?: number; buyerSignupId?: number }>({
+  sessionId: 0, outcome: 'SOLD'
+})
+const approvedBuyers = ref<AuctionSignup[]>([])
+
+async function onQuickResult(s: AuctionSessionView) {
+  if (ro.disabled) return
+  const list = await fetchAdminAuctionSignups(s.id)
+  approvedBuyers.value = list.filter((u) => u.signupStatus === 'APPROVED')
+  resultForm.value = {
+    sessionId: s.id,
+    outcome: 'SOLD',
+    dealPrice: s.result?.dealPrice,
+    buyerSignupId: s.result?.buyerSignupId
+  }
+  resultVisible.value = true
+}
+
+async function submitQuickResult() {
+  const f = resultForm.value
+  try {
+    await recordAuctionResult(f.sessionId, f.outcome, f.dealPrice, f.buyerSignupId)
+    ElMessage.success('法院裁定结果已录入')
+    resultVisible.value = false
+    await load()
+  } catch (e) {
+    ElMessage.error((e as Error).message || '录入失败')
+  }
+}
 </script>
 
 <template>
@@ -66,7 +114,7 @@ function goDetail(s: AuctionSessionView) {
       <div>
         <h2 class="ap-page-title">法拍管理</h2>
         <p class="sub ap-page-sub">
-          点击场次卡片进入详情，查看公告条款、报名名单并录入法院裁定结果。
+          卡片可直接编辑与录入法院裁定结果；完整公告条款与报名名单请进入详情核对。
         </p>
       </div>
       <div class="stats ap-head-right">
@@ -124,9 +172,21 @@ function goDetail(s: AuctionSessionView) {
             </div>
           </div>
           <div class="ap-tile__foot session-foot">
-            <span class="cell-sub">查看场次详情与报名名单</span>
-            <span class="enter">查看详情 →</span>
+            <div class="quick-actions">
+              <el-button
+                text type="primary" size="small"
+                :disabled="ro.disabled" :title="ro.tip"
+                @click.stop="onQuickEdit(row)"
+              >编辑</el-button>
+              <el-button
+                text type="primary" size="small"
+                :disabled="ro.disabled" :title="ro.tip"
+                @click.stop="onQuickResult(row)"
+              >录入结果</el-button>
+            </div>
+            <span class="enter" @click.stop="goDetail(row)">查看详情 →</span>
           </div>
+          <div class="quick-tip">详情含完整公告与报名记录，建议先核对再改动</div>
         </article>
         <el-empty v-if="!loading && !sessions.length" description="暂无法拍场次" :image-size="80" />
       </div>
@@ -139,6 +199,44 @@ function goDetail(s: AuctionSessionView) {
       :require-review="false"
       @saved="load"
     />
+    <!-- 卡片快捷编辑：复用同一个发布弹窗，锁定法拍形式 -->
+    <ListingPublishDialog
+      v-model="editVisible"
+      fixed-publish-type="FORECLOSURE"
+      :listing="editingListing"
+      :owner-account-id="1"
+      :require-review="false"
+      @saved="load"
+    />
+    <!-- 卡片快捷录入结果：轻量弹窗，报名名单在打开时拉取 -->
+    <el-dialog v-model="resultVisible" title="录入法院裁定结果" width="480px" align-center class="ap-modal">
+      <el-form label-width="90px">
+        <el-form-item label="结果">
+          <el-radio-group v-model="resultForm.outcome">
+            <el-radio value="SOLD">成交</el-radio>
+            <el-radio value="UNSOLD">流拍</el-radio>
+            <el-radio value="WITHDRAWN">撤回</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="resultForm.outcome === 'SOLD'" label="成交价（万元）" required>
+          <el-input-number v-model="resultForm.dealPrice" :min="0" :precision="2" :controls="false" style="width: 100%" />
+        </el-form-item>
+        <el-form-item v-if="resultForm.outcome === 'SOLD'" label="买受人">
+          <el-select v-model="resultForm.buyerSignupId" clearable placeholder="选择已通过审核的报名" style="width: 100%">
+            <el-option
+              v-for="u in approvedBuyers"
+              :key="u.id"
+              :label="`${u.realName} · ${u.bidderNo || u.signupNo}`"
+              :value="u.id"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="resultVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="ro.disabled" :title="ro.tip" @click="submitQuickResult">确认录入</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -210,6 +308,21 @@ function goDetail(s: AuctionSessionView) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.quick-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.quick-tip {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--ap-border, #e2e8f0);
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: #dc2626;
 }
 
 .enter {

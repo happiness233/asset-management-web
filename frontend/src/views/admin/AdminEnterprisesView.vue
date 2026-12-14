@@ -473,7 +473,7 @@ onUnmounted(onMockDataChange(load))
 async function approveCancel(row: AccountRow) {
   try {
     const res = await ElMessageBox.prompt(
-      '同意后账号将无法登录，其在架资产会一并下架（可在「资产与发布」回收站恢复）。可填写备注：',
+      '同意后账号将无法登录，其在架资产会一并下架（可在「资产管理」回收站恢复）。可填写备注：',
       '确认同意注销',
       {
         type: 'warning',

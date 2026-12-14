@@ -116,7 +116,7 @@ const menus: {
 }[] = [
   { name: '工作台', path: '/admin/dashboard', icon: 'DataBoard', section: 'BUSINESS' },
   { name: '审核中心', path: '/admin/reviews', icon: 'Checked', section: 'BUSINESS', perm: 'REVIEW', business: true },
-  { name: '资产与发布', path: '/admin/listings', icon: 'House', section: 'BUSINESS', perm: 'ASSET', business: true },
+  { name: '资产管理', path: '/admin/listings', icon: 'House', section: 'BUSINESS', perm: 'ASSET', business: true },
   { name: '线索管理', path: '/admin/leads', icon: 'Phone', section: 'BUSINESS', perm: 'LEAD', business: true },
   { name: '法拍管理', path: '/admin/auctions', icon: 'AlarmClock', section: 'BUSINESS', perm: 'AUCTION', business: true },
   { name: '客服工作台', path: '/admin/cs', icon: 'Headset', section: 'BUSINESS', perm: 'SERVICE', business: true },

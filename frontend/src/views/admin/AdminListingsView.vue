@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 后台：资产与发布管理
+ * 后台：资产管理管理
  * 功能：列表筛选、新增/编辑、上架/下架、查看前台、删除（回收站）
  *
  * 删除采用「逻辑删除」：先进回收站，可恢复或彻底删除，避免误删不可挽回。
@@ -108,7 +108,7 @@ async function load() {
       const res = await fetchAdminListings({
         keyword: query.keyword || undefined,
         publishType: query.publishType || undefined,
-        // 资产与发布只管出售/招商；法拍由「法拍管理」页展示
+        // 资产管理只管出售/招商；法拍由「法拍管理」页展示
         excludeForeclosure: true,
         category: query.category || undefined,
         provinceCode: query.provinceCode || undefined,
@@ -552,7 +552,7 @@ async function onReleaseLock(row: ListingVO) {
 <template>
   <div class="admin-listings">
     <div class="page-head ap-page-head">
-      <h2 class="ap-page-title">资产与发布管理</h2>
+      <h2 class="ap-page-title">资产管理</h2>
       <div class="head-right ap-head-right">
         <el-radio-group v-model="viewMode" @change="(v: any) => switchView(v)">
           <el-radio-button value="list">资产列表</el-radio-button>

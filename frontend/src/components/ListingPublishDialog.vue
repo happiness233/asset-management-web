@@ -29,7 +29,7 @@ const props = withDefaults(
     requireReview?: boolean
     /** 锁定发布形式：从「法拍管理」新建时固定为 FORECLOSURE */
     fixedPublishType?: PublishType
-    /** 隐藏「法拍」选项：资产与发布只负责出售 / 招商 */
+    /** 隐藏「法拍」选项：资产管理只负责出售 / 招商 */
     excludeForeclosure?: boolean
   }>(),
   { listing: null, requireReview: false }
@@ -375,7 +375,7 @@ async function onSubmit() {
 <template>
   <el-dialog
     v-model="visible"
-:title="fixedPublishType === 'FORECLOSURE' ? (isEdit ? '编辑法拍场次' : '新建法拍场次') : (isEdit ? '编辑资产与发布' : '发布新资产')"
+:title="fixedPublishType === 'FORECLOSURE' ? (isEdit ? '编辑法拍场次' : '新建法拍场次') : (isEdit ? '编辑资产' : '发布新资产')"
     width="860px"
     top="5vh"
   >
