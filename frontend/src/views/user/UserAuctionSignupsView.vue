@@ -13,6 +13,7 @@ import {
   type AuctionSignup, type AuctionSessionView
 } from '@/api'
 import { useUserStore } from '@/stores/user'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -116,6 +117,10 @@ onUnmounted(() => { stop?.() })
             <span v-else>—</span>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
       <el-empty v-if="!loading && !rows.length" description="还没有法拍报名记录" :image-size="90">
         <el-button type="primary" @click="router.push('/foreclosure')">查看正在报名的场次</el-button>

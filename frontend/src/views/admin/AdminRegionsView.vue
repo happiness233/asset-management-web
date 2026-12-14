@@ -14,6 +14,7 @@ import {
 } from '@/api'
 import { useUserStore } from '@/stores/user'
 import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const userStore = useUserStore()
 const emptyStats: RegionStats = {
@@ -174,6 +175,10 @@ onMounted(load)
         <el-table-column prop="name" label="列名" width="150" />
         <el-table-column prop="required" label="必填" width="80" />
         <el-table-column prop="desc" label="说明" />
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
     </div>
   </div>

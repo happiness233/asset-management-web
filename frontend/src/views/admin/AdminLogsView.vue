@@ -434,6 +434,10 @@ load()
             <div v-if="row.operatorRole" class="cell-sub">{{ row.operatorRole }}</div>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无操作日志" hint="后台写操作会记录在这里" icon="doc" compact />
+        </template>
       </el-table>
 
       <el-pagination
@@ -446,7 +450,6 @@ load()
         @current-change="load"
         @size-change="onSizeChange"
       />
-      <EmptyState v-if="!loading && !rows.length" title="暂无操作日志" hint="后台写操作会记录在这里" icon="doc" />
     </div>
 
     <!-- 清理日志：仅系统管理员，且只能按时间截止点删 -->

@@ -11,6 +11,7 @@ import {
   type MessageItem, type LeadVO
 } from '@/api'
 import { useUserStore } from '@/stores/user'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -210,6 +211,10 @@ defineExpose({ refresh })
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="提交时间" width="165" />
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
     </div>
   </div>

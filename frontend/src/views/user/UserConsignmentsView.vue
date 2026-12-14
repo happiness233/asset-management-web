@@ -21,6 +21,7 @@ import { featureLock } from '@/utils/features'
 import FileUpload from '@/components/FileUpload.vue'
 import RegionCascader from '@/components/RegionCascader.vue'
 import { canPreviewImage } from '@/utils/media'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -439,6 +440,10 @@ onUnmounted(() => { stop?.() })
             >删除</el-button>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
       <el-empty v-if="!loading && !rows.length" description="还没有委托记录" :image-size="90">
         <el-button type="primary" :disabled="applyLock.locked" @click="openCreate">申请委托</el-button>

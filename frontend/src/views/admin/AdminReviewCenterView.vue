@@ -230,14 +230,15 @@ onUnmounted(() => { stop?.() })
             <el-button type="primary" size="small" @click="goReview(row)">审核</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState
+            :title="`暂无待审核的${TABS.find((t) => t.key === tab)?.label || ''}`"
+            hint="新的申请提交后会显示在这里"
+            icon="inbox"
+            compact
+          />
+        </template>
       </el-table>
-
-      <EmptyState
-        v-if="!loading && !rows.length"
-        :title="`暂无待审核的${TABS.find((t) => t.key === tab)?.label || ''}`"
-        hint="新的申请提交后会显示在这里"
-        icon="inbox"
-      />
     </div>
 
     <!-- 企业资质申请记录（含历史） -->

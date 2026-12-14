@@ -17,6 +17,7 @@ import { connectCsSse, type CsSseEvent } from '@/utils/cs-sse'
 import { useUserStore } from '@/stores/user'
 import FeatureBanner from '@/components/FeatureBanner.vue'
 import { featureForRole, featureLock } from '@/utils/features'
+import EmptyState from '@/components/EmptyState.vue'
 
 const userStore = useUserStore()
 
@@ -262,6 +263,10 @@ watch(() => route.query.id, async (id) => {
         <el-table-column label="提交时间" width="170">
           <template #default="{ row }">{{ row.createdAt }}</template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
       <el-pagination
         v-model:current-page="page"

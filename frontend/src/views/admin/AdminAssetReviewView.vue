@@ -16,6 +16,7 @@ import TypeTag from '@/components/TypeTag.vue'
 import { onMockDataChange } from '@/api'
 import { featureLock } from '@/utils/features'
 import { withReadOnly, useReadOnly } from '@/utils/readonly'
+import EmptyState from '@/components/EmptyState.vue'
 
 const loading = ref(true)
 const rows = ref<ListingVO[]>([])
@@ -240,6 +241,10 @@ onUnmounted(onMockDataChange(load))
             >前台</el-button>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
 
       <el-empty

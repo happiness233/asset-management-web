@@ -12,6 +12,7 @@ import {
   type ConsignmentVO, type ConsignmentStatus
 } from '@/api'
 import { canPreviewImage } from '@/utils/media'
+import EmptyState from '@/components/EmptyState.vue'
 
 const loading = ref(true)
 const rows = ref<ConsignmentVO[]>([])
@@ -159,7 +160,11 @@ async function onReview(approved: boolean) {
           <span v-else class="obj-sub">已处理</span>
         </template>
       </el-table-column>
-    </el-table>
+    
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
+      </el-table>
     <el-empty v-if="!loading && !shown.length" description="暂无待处理的委托" :image-size="80" />
 
     <el-dialog v-model="drawerVisible" :title="drawerTitle" width="780px" align-center class="ap-modal">

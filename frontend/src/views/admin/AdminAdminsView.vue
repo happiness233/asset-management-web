@@ -36,6 +36,7 @@ import { useUserStore } from '@/stores/user'
 import { setMfaDeviceToken, clearMfaDeviceToken, isMfaDeviceTrusted, deviceLabel } from '@/utils/mfa-device'
 import PageHeader from '@/components/PageHeader.vue'
 import { qrDataUrl } from '@/utils/qr'
+import EmptyState from '@/components/EmptyState.vue'
 
 /** el-table 的行类型是 DefaultRow，这里收窄成 AccountRow */
 function asRow(row: unknown): AccountRow {
@@ -1115,6 +1116,10 @@ onMounted(async () => {
             <span v-else class="cell-sub">受层级保护</span>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
 
       <div class="foot-note">
@@ -1369,6 +1374,10 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column prop="issue" label="问题" min-width="240" />
         <el-table-column prop="suggestion" label="处理建议" min-width="240" />
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
       <el-empty v-if="!healthRows.length" description="未发现需要处理的权限问题" :image-size="80" />
       <template #footer>

@@ -258,9 +258,11 @@ onMounted(load)
             </span>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="没有符合条件的申请" hint="试试切换状态筛选" icon="search" compact />
+        </template>
       </el-table>
-
-      <EmptyState v-if="!loading && !rows.length" title="没有符合条件的申请" hint="试试切换状态筛选" icon="search" />
 
       <div v-if="total > query.size" class="pager">
         <el-pagination

@@ -161,7 +161,6 @@ function goDetail(listingId: number) {
   router.push({ name: 'AdminLeadDetail', params: { listingId: String(listingId) } })
 }
 
-
 // ---------------- 批量分配（列表视图） ----------------
 const assignVisible = ref(false)
 /**
@@ -568,6 +567,9 @@ onUnmounted(onMockDataChange(() => {
               <el-button text type="danger" size="small" :disabled="ro.disabled" :title="ro.tip" @click="onDeleteLead(asLead(row))">删除</el-button>
             </template>
           </el-table-column>
+          <template #empty>
+            <EmptyState title="没有符合条件的线索" hint="试试调整筛选条件" icon="search" compact />
+          </template>
         </el-table>
       </div>
 

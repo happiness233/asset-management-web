@@ -290,7 +290,6 @@ async function onRestore(row: AccountRow) {
   await load()
 }
 
-
 // ---------------- 发送站内信 ----------------
 const msgVisible = ref(false)
 const msgTargets = ref<AccountRow[]>([])
@@ -366,7 +365,6 @@ load()
 
 // 数据变更通知：本页写操作后自动刷新列表/角标
 onUnmounted(onMockDataChange(load))
-
 
 // ---------------- 注销申请确认 ----------------
 /** 同意注销（走逻辑删除，企业可选连带下架资产） */
@@ -694,9 +692,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
             </template>
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState title="没有符合条件的用户" hint="试试调整筛选条件" icon="search" compact />
+        </template>
       </el-table>
 
-      <EmptyState v-if="!loading && !rows.length" title="没有符合条件的用户" hint="试试调整筛选条件" icon="search" />
     </div>
 
     <!-- 用户详情 / 实名审核 -->
@@ -889,7 +889,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
                 </template>
               </el-table-column>
               <el-table-column prop="createdAt" label="提交时间" width="158" />
-            </el-table>
+            
+        <template #empty>
+          <EmptyState title="没有符合条件的用户" hint="试试调整筛选条件" icon="search" compact />
+        </template>
+      </el-table>
             <el-empty v-if="!detailLoading && !relatedLeads.length" description="暂无意向记录" :image-size="70" />
           </el-tab-pane>
 
@@ -902,7 +906,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
                   <el-tag size="small" type="success">{{ row.status }}</el-tag>
                 </template>
               </el-table-column>
-            </el-table>
+            
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
+      </el-table>
             <el-empty v-if="!relatedFavorites.length" description="暂无收藏" :image-size="70" />
           </el-tab-pane>
 
@@ -912,7 +920,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
               <el-table-column label="浏览数" width="90" align="center">
                 <template #default="{ row }">{{ row.viewCount }}</template>
               </el-table-column>
-            </el-table>
+            
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
+      </el-table>
             <el-empty v-if="!relatedHistory.length" description="暂无浏览记录" :image-size="70" />
           </el-tab-pane>
 
@@ -928,7 +940,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
                   </el-tag>
                 </template>
               </el-table-column>
-            </el-table>
+            
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
+      </el-table>
             <el-empty v-if="!logins.length" description="暂无登录记录（本次登录后会产生）" :image-size="70" />
           </el-tab-pane>
         </el-tabs>
@@ -1115,7 +1131,6 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
         <el-button type="primary" :loading="unbanSubmitting" :disabled="ro.disabled" @click="submitUnbanRequest">提交申请</el-button>
       </template>
     </el-dialog>
-
 
   </div>
 </template>

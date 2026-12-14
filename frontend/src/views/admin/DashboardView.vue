@@ -9,6 +9,7 @@ import {
   LEAD_TYPE_LABELS, type LeadVO
 } from '@/api'
 import TypeTag from '@/components/TypeTag.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 const loading = ref(true)
@@ -206,6 +207,10 @@ onMounted(async () => {
             </el-button>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
     </div>
   </div>

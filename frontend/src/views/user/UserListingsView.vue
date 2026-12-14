@@ -17,6 +17,7 @@ import TypeTag from '@/components/TypeTag.vue'
 import ListingPublishDialog from '@/components/ListingPublishDialog.vue'
 import FeatureBanner from '@/components/FeatureBanner.vue'
 import { featureLock } from '@/utils/features'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -316,6 +317,10 @@ load()
             </template>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
       </el-table>
 
       <el-empty

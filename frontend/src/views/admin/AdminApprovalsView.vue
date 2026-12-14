@@ -201,9 +201,11 @@ function asApproval(row: unknown): ApprovalView {
             <span v-else class="cell-sub">—</span>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="当前没有需要处理的复核" hint="有待复核的操作时会显示在这里" icon="inbox" compact />
+        </template>
       </el-table>
-
-      <EmptyState v-if="!loading && !shown.length" title="当前没有需要处理的复核" hint="有待复核的操作时会显示在这里" icon="inbox" />
     </div>
   </div>
 </template>

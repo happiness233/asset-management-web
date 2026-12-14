@@ -313,9 +313,11 @@ onUnmounted(onMockDataChange(load))
             >删除</el-button>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="没有符合条件的邀请码" hint="试试调整筛选条件" icon="search" compact />
+        </template>
       </el-table>
-
-      <EmptyState v-if="!loading && !rows.length" title="没有符合条件的邀请码" hint="试试调整筛选条件" icon="search" />
     </div>
 
     <!-- 生成邀请码 -->

@@ -244,6 +244,10 @@ onUnmounted(() => detachSse?.())
             </el-button>
           </template>
         </el-table-column>
+      
+        <template #empty>
+          <EmptyState title="暂无客服工单" hint="新的咨询到来后会显示在这里" icon="inbox" compact />
+        </template>
       </el-table>
       <el-pagination
         v-model:current-page="page"
@@ -253,9 +257,8 @@ onUnmounted(() => detachSse?.())
         layout="total, sizes, prev, pager, next"
         class="log-pager"
         @current-change="load"
-        @size-change="onSearch"
+        @size-change="load"
       />
-      <EmptyState v-if="!loading && !rows.length" title="暂无客服工单" hint="新的咨询到来后会显示在这里" icon="inbox" />
     </div>
 
     <el-dialog v-model="detailVisible" title="工单详情" width="680px" align-center class="ap-modal"

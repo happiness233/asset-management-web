@@ -19,6 +19,7 @@ import {
 } from '@/api'
 import { useReadOnly } from '@/utils/readonly'
 import StatusTag from '@/components/StatusTag.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -289,7 +290,11 @@ async function onDelete() {
           <el-table-column label="裁定时间" min-width="170">
             <template #default="{ row }">{{ row.confirmedAt || '—' }}</template>
           </el-table-column>
-        </el-table>
+        
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
+      </el-table>
       </div>
 
       <div class="ap-card">
@@ -339,7 +344,11 @@ async function onDelete() {
               <span v-else class="cell-sub">已处理</span>
             </template>
           </el-table-column>
-        </el-table>
+        
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
+      </el-table>
         <el-empty v-if="!signups.length" description="暂无报名记录" :image-size="80" />
       </div>
 

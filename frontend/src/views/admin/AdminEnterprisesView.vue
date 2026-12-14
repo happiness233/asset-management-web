@@ -399,7 +399,6 @@ async function onUnban(row: AccountRow) {
   await load()
 }
 
-
 // ---------------- 发送站内信 ----------------
 const msgVisible = ref(false)
 const msgTargets = ref<AccountRow[]>([])
@@ -475,7 +474,6 @@ load()
 
 // 数据变更通知：本页写操作后自动刷新列表/角标
 onUnmounted(onMockDataChange(load))
-
 
 // ---------------- 注销申请确认 ----------------
 async function approveCancel(row: AccountRow) {
@@ -819,9 +817,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
             </template>
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState title="没有符合条件的企业" hint="试试调整筛选条件" icon="search" compact />
+        </template>
       </el-table>
 
-      <EmptyState v-if="!loading && !rows.length" title="没有符合条件的企业" hint="试试调整筛选条件" icon="search" />
     </div>
 
     <!-- 企业详情 / 资质审核 -->
@@ -902,7 +902,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
               <el-table-column label="浏览/意向" width="100" align="center">
                 <template #default="{ row }">{{ row.viewCount }}/{{ row.leadCount }}</template>
               </el-table-column>
-            </el-table>
+            
+        <template #empty>
+          <EmptyState title="没有符合条件的企业" hint="试试调整筛选条件" icon="search" compact />
+        </template>
+      </el-table>
             <el-empty
               v-if="!detailLoading && !relatedListings.length"
               description="该企业还没有发布资产"
@@ -915,7 +919,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
               <el-table-column prop="at" label="时间" width="170" />
               <el-table-column prop="ip" label="IP" width="140" />
               <el-table-column prop="device" label="设备" min-width="150" />
-            </el-table>
+            
+        <template #empty>
+          <EmptyState title="暂无数据" icon="inbox" compact />
+        </template>
+      </el-table>
             <el-empty v-if="!logins.length" description="暂无登录记录（本次登录后会产生）" :image-size="70" />
           </el-tab-pane>
         </el-tabs>
@@ -1329,7 +1337,6 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
         <el-button type="primary" :loading="unbanSubmitting" @click="submitUnbanRequest">提交申请</el-button>
       </template>
     </el-dialog>
-
 
   </div>
 </template>
