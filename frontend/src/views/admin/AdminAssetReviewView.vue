@@ -243,15 +243,9 @@ onUnmounted(onMockDataChange(load))
         </el-table-column>
       
         <template #empty>
-          <EmptyState title="暂无数据" icon="inbox" compact />
+          <EmptyState :title="activeTab === 'PENDING' ? '暂无待审核资产' : '暂无记录'" icon="inbox" compact />
         </template>
       </el-table>
-
-      <el-empty
-        v-if="!loading && !rows.length"
-        :description="activeTab === 'PENDING' ? '暂无待审核资产' : '暂无记录'"
-        :image-size="90"
-      />
     </div>
 
     <!-- 审核抽屉 -->
