@@ -92,12 +92,29 @@ public class AuctionService {
         ensureSessionsForForeclosureListings();
         List<AuctionSession> rows = sessionMapper.selectList(
                 Wrappers.<AuctionSession>lambdaQuery().orderByDesc(AuctionSession::getAuctionTime));
-        List<AuctionDtos.SessionVO> result = new ArrayList<>();
+
+        // 同一标的（listing）只出一张卡：取 round 最大的最新轮次。
+        // 历史轮次不单独成卡，改由 SessionVO.history 在详情里展示流拍/成交轨迹。
+        java.util.Map<Long, AuctionSession> latestByListing = new java.util.LinkedHashMap<>();
         for (AuctionSession s : rows) {
             if (!includeDeleted && s.getDeleted() != null && s.getDeleted() == 1) continue;
+            AuctionSession cur = latestByListing.get(s.getListingId());
+            if (cur == null || (s.getRound() == null ? 0 : s.getRound()) > (cur.getRound() == null ? 0 : cur.getRound())) {
+                latestByListing.put(s.getListingId(), s);
+            }
+        }
+
+        List<AuctionDtos.SessionVO> result = new ArrayList<>();
+        for (AuctionSession s : latestByListing.values()) {
             AuctionDtos.SessionVO vo = toSessionVO(s);
             if (vo != null) result.add(vo);
         }
+        result.sort((a, b) -> {
+            LocalDateTime ta = a.auctionTime(), tb = b.auctionTime();
+            if (ta == null) return tb == null ? 0 : 1;
+            if (tb == null) return -1;
+            return tb.compareTo(ta);
+        });
         return result;
     }
 
@@ -199,6 +216,29 @@ public class AuctionService {
                 l.getAuctionTime(), l.getCourtName(), l.getCaseNo(), l.getAnnouncementSource(), 1);
     }
 
+    /**
+     * 同一标的（listing）下的历史轮次摘要，按轮次升序。
+     * 用于详情页展示「第1轮流拍 → 第2轮流拍 → …」轨迹，不改数据模型（每轮仍是独立 session 行）。
+     */
+    private java.util.List<AuctionDtos.HistoryVO> historyOf(Long listingId) {
+        if (listingId == null) return java.util.List.of();
+        java.util.List<AuctionSession> rounds = sessionMapper.selectList(
+                Wrappers.<AuctionSession>lambdaQuery()
+                        .eq(AuctionSession::getListingId, listingId)
+                        .orderByAsc(AuctionSession::getRound));
+        java.util.List<AuctionDtos.HistoryVO> out = new java.util.ArrayList<>();
+        for (AuctionSession r : rounds) {
+            AuctionResult ar = resultMapper.selectById(r.getId());
+            out.add(new AuctionDtos.HistoryVO(
+                    r.getId(), r.getRound(),
+                    ar == null ? null : ar.getOutcome(),
+                    ar == null ? null : ar.getDealPrice(),
+                    r.getAuctionTime(),
+                    ar == null ? null : ar.getConfirmedAt()));
+        }
+        return out;
+    }
+
     private AuctionDtos.SessionVO toSessionVO(AuctionSession s) {
         Listing listing = listingMapper.selectById(s.getListingId());
         if (listing == null) return null;
@@ -222,7 +262,8 @@ public class AuctionService {
                 r == null ? null : new AuctionDtos.ResultVO(
                         r.getSessionId(), r.getOutcome(), r.getDealPrice(), r.getBuyerSignupId(),
                         r.getRulingUrl(), r.getConfirmedBy() == null ? null : String.valueOf(r.getConfirmedBy()),
-                        r.getConfirmedAt()));
+                        r.getConfirmedAt()),
+                historyOf(s.getListingId()));
     }
 
     /** 状态由时间窗实时推导，不靠定时器改库 */

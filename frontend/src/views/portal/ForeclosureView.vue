@@ -272,6 +272,19 @@ const hasSessions = computed(() => sessions.value.length > 0)
               <span class="s-label">场次轮次</span>
               <span class="s-value">{{ s.round === 1 ? '一拍' : s.round === 2 ? '二拍' : '变卖' }}</span>
             </div>
+            <div v-if="s.history && s.history.length > 1" class="s-item s-history">
+              <span class="s-label">历史轮次</span>
+              <span class="s-value">
+                <el-tag
+                  v-for="h in s.history"
+                  :key="h.sessionId"
+                  size="small"
+                  effect="plain"
+                  :type="h.outcome === 'SOLD' ? 'success' : h.outcome === 'UNSOLD' ? 'warning' : 'info'"
+                  class="history-tag"
+                >{{ h.round === 1 ? '一拍' : h.round === 2 ? '二拍' : '变卖' }}·{{ h.outcome === 'SOLD' ? '成交' : h.outcome === 'UNSOLD' ? '流拍' : h.outcome === 'WITHDRAWN' ? '撤回' : '进行中' }}</el-tag>
+              </span>
+            </div>
           </div>
 
           <div class="s-footer">
@@ -436,6 +449,22 @@ const hasSessions = computed(() => sessions.value.length > 0)
 .hl {
   color: #c2410c;
   font-weight: 700;
+}
+
+.s-history {
+  grid-column: 1 / -1;
+}
+
+.s-history .s-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.history-tag {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
 }
 
 .s-footer {

@@ -33,7 +33,18 @@ public final class AuctionDtos {
             String coverUrl,
             long signupCount,
             boolean canSignup,
-            ResultVO result
+            ResultVO result,
+            java.util.List<HistoryVO> history
+    ) {}
+
+    /** 同一标的（listing）的历史轮次摘要，用于详情页展示流拍/成交轨迹 */
+    public record HistoryVO(
+            Long sessionId,
+            Integer round,
+            String outcome,
+            BigDecimal dealPrice,
+            LocalDateTime auctionTime,
+            LocalDateTime confirmedAt
     ) {}
 
     public record ResultVO(

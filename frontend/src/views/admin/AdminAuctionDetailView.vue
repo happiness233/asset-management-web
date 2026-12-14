@@ -54,6 +54,20 @@ function resultText(row: AuctionSessionView): string {
   return row.result.outcome === 'UNSOLD' ? '流拍' : '法院撤回'
 }
 
+function roundLabel(round?: number): string {
+  if (round === 1) return '一拍'
+  if (round === 2) return '二拍'
+  if (round === 3) return '变卖'
+  return `第 ${round ?? '?'} 轮`
+}
+
+function outcomeLabel(outcome?: string): string {
+  if (outcome === 'SOLD') return '成交'
+  if (outcome === 'UNSOLD') return '流拍'
+  if (outcome === 'WITHDRAWN') return '撤回'
+  return '进行中'
+}
+
 async function load() {
   if (!sessionId.value) return
   loading.value = true
@@ -245,6 +259,36 @@ async function onDelete() {
             </el-button>
           </el-descriptions-item>
         </el-descriptions>
+      </div>
+
+      <div v-if="session.history && session.history.length > 1" class="ap-card">
+        <div class="sec-head">
+          <h3 class="sec-title">历史轮次</h3>
+          <span class="cell-sub">同一标的的各轮结果，流拍后重新开拍会在此追加记录</span>
+        </div>
+        <el-table :data="session.history" stripe class="ap-table" style="width: 100%">
+          <el-table-column label="轮次" width="100" align="center">
+            <template #default="{ row }">
+              <el-tag :type="row.sessionId === session.id ? 'primary' : 'info'" size="small" effect="plain">
+                {{ roundLabel(row.round) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="结果" width="120" align="center">
+            <template #default="{ row }">
+              <span :class="{ 'is-ok': row.outcome === 'SOLD' }">{{ outcomeLabel(row.outcome) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="成交价" width="130">
+            <template #default="{ row }">{{ row.dealPrice != null ? row.dealPrice + ' 万元' : '—' }}</template>
+          </el-table-column>
+          <el-table-column label="开拍时间" min-width="170">
+            <template #default="{ row }">{{ row.auctionTime || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="裁定时间" min-width="170">
+            <template #default="{ row }">{{ row.confirmedAt || '—' }}</template>
+          </el-table-column>
+        </el-table>
       </div>
 
       <div class="ap-card">

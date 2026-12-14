@@ -322,12 +322,24 @@ export interface AuctionResult {
 }
 
 /** 场次视图：带上实时推导的状态与报名数 */
+/** 同标的的历史轮次摘要（详情页展示流拍/成交轨迹） */
+export interface AuctionRoundHistory {
+  sessionId: number
+  round: number
+  outcome?: AuctionOutcome
+  dealPrice?: number
+  auctionTime?: string
+  confirmedAt?: string
+}
+
 export interface AuctionSessionView extends AuctionSession {
   /** 关联标的封面（后台卡片展示用） */
   coverUrl?: string
   signupCount: number
   canSignup: boolean
   result?: AuctionResult
+  /** 同标的各轮次摘要（按轮次升序） */
+  history?: AuctionRoundHistory[]
 }
 
 // -------------------------------------------------------------------
