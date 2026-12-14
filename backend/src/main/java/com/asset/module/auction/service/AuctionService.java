@@ -516,11 +516,24 @@ public class AuctionService {
                 .set(AuctionSession::getDeleted, 1)
                 .set(AuctionSession::getDeletedAt, LocalDateTime.now())
                 .set(AuctionSession::getDeleteReason, deleteReason));
+
+        // 标的联动关闭：法拍的关闭走场次管理（不走资产关闭接口，见 assertCanPublish）。
+        // 只作废场次而留下 PUBLISHED 的 listing，会让撤回标的仍挂在首页统计、
+        // 精选资产、资产大厅与法拍页——用户看来就是"删了还在"。法拍不进 DEALT，
+        // 这里用 CLOSED 终态并写 closed_at，前台可见状态集合不含 CLOSED，自然下架。
+        Listing listing = listingMapper.selectById(s.getListingId());
+        if (listing != null && !"CLOSED".equals(listing.getStatus())) {
+            listingMapper.update(null, Wrappers.<Listing>lambdaUpdate()
+                    .eq(Listing::getId, listing.getId())
+                    .set(Listing::getStatus, "CLOSED")
+                    .set(Listing::getClosedAt, LocalDateTime.now()));
+        }
+
         operationLogger.entry(AuthContext.get(), "法拍", AuditActions.DELETE_AUCTION)
                 .target(AuditTarget.AUCTION_SESSION, sessionLabel(s))
-                .detail("作废场次（法院裁定撤回）"
+                .detail("作废场次并关闭法拍标的（法院裁定撤回）"
                         + (notBlank(reason) ? "；原因：" + reason.trim() : ""))
-                .diff("已撤回", "已作废")
+                .diff("已撤回 / 标的挂牌中", "已作废 / 标的已关闭")
                 .write();
     }
 
