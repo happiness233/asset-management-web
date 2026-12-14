@@ -15,6 +15,7 @@ import { fetchAdminFeatures, updateFeature, type AdminFeatureVO, type FeatureSta
 import { loadFeatures } from '@/utils/features'
 import { useReadOnly } from '@/utils/readonly'
 import PageHeader from '@/components/PageHeader.vue'
+import StatusTag from '@/components/StatusTag.vue'
 
 /** 只读演示账号：能看开关清单，不能调整/恢复（服务端 403） */
 const ro = useReadOnly()
@@ -400,7 +401,7 @@ onMounted(load)
 
         <el-table-column label="状态" width="150" align="center">
           <template #default="{ row }">
-            <el-tag :type="stateType(row)" size="small" effect="light">{{ stateLabel(row) }}</el-tag>
+            <StatusTag :type="stateType(row)" size="small" effect="light">{{ stateLabel(row) }}</StatusTag>
             <div v-if="asFeature(row).state !== asFeature(row).effectiveState" class="shadow-tip">
               实际生效：{{ STATE_LABELS[asFeature(row).effectiveState] }}<br />（父功能已停用）
             </div>
@@ -462,9 +463,9 @@ onMounted(load)
     >
       <el-form v-if="editing" label-width="92px">
         <el-form-item label="当前状态">
-          <el-tag :type="STATE_TYPES[editing.state]" size="small" effect="light">
+          <StatusTag :type="STATE_TYPES[editing.state]" size="small" effect="light">
             {{ STATE_LABELS[editing.state] }}
-          </el-tag>
+          </StatusTag>
         </el-form-item>
         <el-form-item label="目标状态">
           <el-radio-group v-model="form.state">
@@ -496,7 +497,7 @@ onMounted(load)
           />
           <div v-if="reasonPresets.length" class="reason-presets">
             <span class="preset-label">常用：</span>
-            <el-tag
+            <StatusTag
               v-for="p in reasonPresets"
               :key="p"
               class="preset"
@@ -504,7 +505,7 @@ onMounted(load)
               :type="form.reason === p ? 'primary' : 'info'"
               :effect="form.reason === p ? 'dark' : 'plain'"
               @click="form.reason = p"
-            >{{ p }}</el-tag>
+            >{{ p }}</StatusTag>
           </div>
         </el-form-item>
         <el-form-item v-if="form.state !== 'ON'" label="预计恢复">

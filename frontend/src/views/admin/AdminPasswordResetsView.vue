@@ -16,6 +16,8 @@ import {
 } from '@/api'
 import { useReadOnly } from '@/utils/readonly'
 import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import FilterBar from '@/components/FilterBar.vue'
 
 /** 只读演示账号：能看待处理清单，不能核实/驳回/重新生成（服务端 403） */
 const ro = useReadOnly()
@@ -169,7 +171,7 @@ onMounted(load)
     />
 
     <div class="ap-card">
-      <div class="filter-row">
+      <FilterBar embedded @search="onSearch" @reset="onReset">
         <el-select v-model="query.status" style="width: 150px" @change="onSearch">
           <el-option v-for="o in STATUS_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
         </el-select>
@@ -183,9 +185,7 @@ onMounted(load)
           style="width: 240px"
           @keyup.enter="onSearch"
         />
-        <el-button type="primary" @click="onSearch">查询</el-button>
-        <el-button @click="onReset">重置</el-button>
-      </div>
+      </FilterBar>
 
       <el-table v-loading="loading" :data="rows" stripe class="ap-table" style="width: 100%">
         <el-table-column label="申请编号" width="180">
@@ -260,7 +260,7 @@ onMounted(load)
         </el-table-column>
       </el-table>
 
-      <el-empty v-if="!loading && !rows.length" description="没有符合条件的申请" :image-size="80" />
+      <EmptyState v-if="!loading && !rows.length" title="没有符合条件的申请" hint="试试切换状态筛选" icon="search" />
 
       <div v-if="total > query.size" class="pager">
         <el-pagination

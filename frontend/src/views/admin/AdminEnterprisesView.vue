@@ -24,6 +24,8 @@ import AdminSentHistory from './components/AdminSentHistory.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { thumbOf, canPreviewImage } from '@/utils/media'
 import { useReadOnly } from '@/utils/readonly'
+import EmptyState from '@/components/EmptyState.vue'
+import FilterBar from '@/components/FilterBar.vue'
 
 const userStore = useUserStore()
 /** 账号级只读：审核 / 封禁 / 删除 / 发信 / 查看明文一律置灰（服务端 403） */
@@ -652,7 +654,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
     />
 
     <!-- 筛选 -->
-    <div class="ap-card filter ap-filter-card">
+    <FilterBar @search="onSearch" @reset="onReset">
+      <template #extra>
+        <el-button @click="load">刷新</el-button>
+        <el-button type="primary" plain :disabled="!selected.length || ro.disabled" :title="ro.tip" @click="openBatchMessage">批量发消息{{ selected.length ? '（' + selected.length + '）' : '' }}</el-button>
+      </template>
       <el-check-tag :checked="verifyFilter === 'PENDING'" class="pending-chip" @change="togglePendingOnly">
         只看待审核
       </el-check-tag>
@@ -677,13 +683,11 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
         <el-option label="待确认注销" value="__CANCEL" />
         <el-option label="待确认解封" value="__UNBAN" />
       </el-select>
-      <el-button type="primary" @click="onSearch">查询</el-button>
-      <el-button @click="onReset">重置</el-button>
       <el-button @click="load">刷新</el-button>
       <el-button type="primary" plain :disabled="!selected.length || ro.disabled" :title="ro.tip" @click="openBatchMessage">
         批量发消息{{ selected.length ? '（' + selected.length + '）' : '' }}
       </el-button>
-    </div>
+    </FilterBar>
 
     <div class="ap-card">
       <el-table
@@ -817,7 +821,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
         </el-table-column>
       </el-table>
 
-      <el-empty v-if="!loading && !rows.length" description="没有符合条件的企业" :image-size="90" />
+      <EmptyState v-if="!loading && !rows.length" title="没有符合条件的企业" hint="试试调整筛选条件" icon="search" />
     </div>
 
     <!-- 企业详情 / 资质审核 -->

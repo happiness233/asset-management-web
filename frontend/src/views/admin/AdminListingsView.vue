@@ -29,6 +29,9 @@ import { thumbOf } from '@/utils/media'
 import FeatureBanner from '@/components/FeatureBanner.vue'
 import { featureLock } from '@/utils/features'
 import { withReadOnly, useReadOnly } from '@/utils/readonly'
+import EmptyState from '@/components/EmptyState.vue'
+import FilterBar from '@/components/FilterBar.vue'
+import StatusTag from '@/components/StatusTag.vue'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -594,7 +597,7 @@ async function onReleaseLock(row: ListingVO) {
     </div>
 
     <!-- 筛选（仅正常列表） -->
-    <div v-if="viewMode === 'list'" class="ap-card filter ap-filter-card">
+    <FilterBar v-if="viewMode === 'list'" @search="onSearch" @reset="onReset">
       <el-input
         v-model="query.keyword"
         placeholder="标题 / 编号 / 地址"
@@ -623,9 +626,7 @@ async function onReleaseLock(row: ListingVO) {
       <el-select v-model="query.status" placeholder="状态" clearable style="width: 130px" @change="onSearch">
         <el-option v-for="s in STATUS_OPTIONS" :key="s.value" :label="s.label" :value="s.value" />
       </el-select>
-      <el-button type="primary" @click="onSearch">查询</el-button>
-      <el-button @click="onReset">重置</el-button>
-    </div>
+    </FilterBar>
 
     <!-- 正常列表 -->
     <div v-if="viewMode === 'list'" class="ap-card">
@@ -685,7 +686,7 @@ async function onReleaseLock(row: ListingVO) {
               <TypeTag :type="row.publishType" size="small" />
               <span class="ap-tile__code">{{ row.asset.assetCode }}</span>
             </div>
-            <el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
+            <StatusTag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</StatusTag>
           </div>
           <h3 class="ap-tile__title" :title="row.title">{{ row.title }}</h3>
           <div class="ap-tile__meta">
@@ -763,7 +764,7 @@ async function onReleaseLock(row: ListingVO) {
           </div>
 
         </article>
-        <el-empty v-if="!loading && !rows.length" description="暂无资产" :image-size="90" />
+        <EmptyState v-if="!loading && !rows.length" title="暂无资产" hint="发布新资产后会显示在这里" icon="inbox" />
       </div>
 
 
@@ -802,9 +803,9 @@ async function onReleaseLock(row: ListingVO) {
               <TypeTag :type="row.publishType" size="small" />
               <span class="ap-tile__code">{{ row.asset.assetCode }}</span>
             </div>
-            <el-tag :type="trashDaysLeft(row.deletedAt) <= 7 ? 'danger' : 'info'" size="small">
+            <StatusTag :type="trashDaysLeft(row.deletedAt) <= 7 ? 'danger' : 'info'" size="small">
               {{ daysLeftText(row) }}
-            </el-tag>
+            </StatusTag>
           </div>
           <h3 class="ap-tile__title" :title="row.title">{{ row.title }}</h3>
           <div class="ap-tile__meta">
@@ -824,7 +825,7 @@ async function onReleaseLock(row: ListingVO) {
             >彻底删除</el-button>
           </div>
         </article>
-        <el-empty v-if="!loading && !trashRows.length" description="回收站为空" :image-size="90" />
+        <EmptyState v-if="!loading && !trashRows.length" title="回收站为空" icon="inbox" />
       </div>
 
 

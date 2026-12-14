@@ -25,6 +25,8 @@ import { exportToCsv, stampedName } from '@/utils/export'
 import { useUserStore } from '@/stores/user'
 import { thumbOf } from '@/utils/media'
 import { useReadOnly } from '@/utils/readonly'
+import EmptyState from '@/components/EmptyState.vue'
+import FilterBar from '@/components/FilterBar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -381,7 +383,10 @@ onUnmounted(onMockDataChange(() => {
     </div>
 
     <!-- 筛选 -->
-    <div class="ap-card filter ap-filter-card">
+    <FilterBar @search="onSearch" @reset="onReset">
+      <template #extra>
+        <el-button @click="onExport">导出 Excel</el-button>
+      </template>
       <el-input
         v-model="query.keyword"
         placeholder="标的名称 / 联系人 / 手机号 / 线索号"
@@ -409,10 +414,8 @@ onUnmounted(onMockDataChange(() => {
         <el-option label="意向数最多" value="leads" />
       </el-select>
       <el-checkbox v-model="query.onlyPending" @change="onSearch">只看待跟进</el-checkbox>
-      <el-button type="primary" @click="onSearch">查询</el-button>
-      <el-button @click="onReset">重置</el-button>
       <el-button @click="onExport">导出 Excel</el-button>
-    </div>
+    </FilterBar>
 
     <div class="ap-card">
       <div class="toolbar">
@@ -470,7 +473,7 @@ onUnmounted(onMockDataChange(() => {
             </el-button>
           </div>
         </article>
-        <el-empty v-if="!groups.length && !loading" description="没有符合条件的标的线索" :image-size="90" />
+        <EmptyState v-if="!groups.length && !loading" title="没有符合条件的标的线索" hint="试试调整筛选条件" icon="search" />
       </div>
 
       <!-- ============ 列表视图：线索明细（跨标的排查 / 批量） ============ -->

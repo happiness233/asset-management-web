@@ -19,6 +19,9 @@ import {
 import { useUserStore } from '@/stores/user'
 import { useReadOnly } from '@/utils/readonly'
 import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import FilterBar from '@/components/FilterBar.vue'
+import StatusTag from '@/components/StatusTag.vue'
 
 const userStore = useUserStore()
 /** 账号级只读：能看日志，不能清理（服务端也仅允许 SYSTEM） */
@@ -363,25 +366,16 @@ load()
       :title="`日志只能追加，不提供修改入口；按「系统管理员 / 用户」分域，系统管理员可导出与按期清理（最近 ${minRetentionDays} 天不可清理）`"
     />
 
-    <div class="ap-card filter ap-filter-card">
+    <FilterBar @search="onSearch" @reset="onReset">
       <el-radio-group v-model="domain" size="small" @change="onSearch">
         <el-radio-button value="ADMIN">系统管理员</el-radio-button>
         <el-radio-button value="USER">用户</el-radio-button>
       </el-radio-group>
-      <el-input
-        v-model="keyword"
-        placeholder="对象名称 / 操作内容 / 操作人"
-        clearable
-        style="width: 280px"
-        @keyup.enter="onSearch"
-        @clear="onSearch"
-      />
+      <el-input v-model="keyword" placeholder="对象名称 / 操作内容 / 操作人" clearable style="width: 280px" @keyup.enter="onSearch" @clear="onSearch" />
       <el-select v-model="typeFilter" placeholder="操作类型" clearable style="width: 150px" @change="onSearch">
         <el-option v-for="(m, k) in TYPE_META" :key="k" :label="m.label" :value="k" />
       </el-select>
-      <el-button type="primary" @click="onSearch">查询</el-button>
-      <el-button @click="onReset">重置</el-button>
-    </div>
+    </FilterBar>
 
     <div class="ap-card">
       <el-table v-loading="loading" :data="rows" stripe class="ap-table" style="width: 100%">
@@ -390,7 +384,7 @@ load()
         </el-table-column>
         <el-table-column label="操作类型" width="120" align="center">
           <template #default="{ row }">
-            <el-tag :type="metaOf(row).type as never" size="small">{{ metaOf(row).label }}</el-tag>
+            <StatusTag :type="metaOf(row).type as never" size="small">{{ metaOf(row).label }}</StatusTag>
           </template>
         </el-table-column>
         <el-table-column label="结果" width="92" align="center">
@@ -402,9 +396,9 @@ load()
         </el-table-column>
         <el-table-column label="对象类型" width="110" align="center">
           <template #default="{ row }">
-            <el-tag :type="targetMeta(row).type as never" size="small" effect="plain">
+            <StatusTag :type="targetMeta(row).type as never" size="small" effect="plain">
               {{ targetMeta(row).label }}
-            </el-tag>
+            </StatusTag>
           </template>
         </el-table-column>
         <el-table-column prop="targetName" label="操作对象" min-width="200" show-overflow-tooltip />
@@ -452,7 +446,7 @@ load()
         @current-change="load"
         @size-change="onSizeChange"
       />
-      <el-empty v-if="!loading && !rows.length" description="暂无操作日志" :image-size="90" />
+      <EmptyState v-if="!loading && !rows.length" title="暂无操作日志" hint="后台写操作会记录在这里" icon="doc" />
     </div>
 
     <!-- 清理日志：仅系统管理员，且只能按时间截止点删 -->

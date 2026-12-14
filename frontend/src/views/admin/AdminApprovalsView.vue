@@ -21,6 +21,7 @@ import {
 } from '@/api'
 import { useUserStore } from '@/stores/user'
 import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const userStore = useUserStore()
 
@@ -202,7 +203,7 @@ function asApproval(row: unknown): ApprovalView {
         </el-table-column>
       </el-table>
 
-      <el-empty v-if="!loading && !shown.length" description="当前没有需要处理的复核" :image-size="80" />
+      <EmptyState v-if="!loading && !shown.length" title="当前没有需要处理的复核" hint="有待复核的操作时会显示在这里" icon="inbox" />
     </div>
   </div>
 </template>

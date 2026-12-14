@@ -21,6 +21,8 @@ import { onMockDataChange } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useReadOnly } from '@/utils/readonly'
 import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import FilterBar from '@/components/FilterBar.vue'
 
 const userStore = useUserStore()
 /** 账号级只读：能看邀请码清单，不能生成/作废/删除 */
@@ -241,7 +243,8 @@ onUnmounted(onMockDataChange(load))
       title="一码一企，使用后即绑定企业且不可重复使用"
     />
 
-    <div class="ap-card filter ap-filter-card">
+    <FilterBar @search="onSearch" @reset="onReset">
+      <template #extra><el-button @click="load">刷新</el-button></template>
       <el-input
         v-model="keyword"
         placeholder="邀请码 / 备注 / 绑定企业"
@@ -256,10 +259,7 @@ onUnmounted(onMockDataChange(load))
         <el-option label="已作废" value="VOID" />
         <el-option label="已过期" value="EXPIRED" />
       </el-select>
-      <el-button type="primary" @click="onSearch">查询</el-button>
-      <el-button @click="onReset">重置</el-button>
-      <el-button @click="load">刷新</el-button>
-    </div>
+    </FilterBar>
 
     <div class="ap-card">
       <el-table v-loading="loading" :data="rows" stripe class="ap-table" style="width: 100%">
@@ -315,7 +315,7 @@ onUnmounted(onMockDataChange(load))
         </el-table-column>
       </el-table>
 
-      <el-empty v-if="!loading && !rows.length" description="没有符合条件的邀请码" :image-size="90" />
+      <EmptyState v-if="!loading && !rows.length" title="没有符合条件的邀请码" hint="试试调整筛选条件" icon="search" />
     </div>
 
     <!-- 生成邀请码 -->

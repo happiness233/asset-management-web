@@ -15,6 +15,9 @@ import {
 import { connectCsSse, type CsSseEvent } from '@/utils/cs-sse'
 import { useReadOnly } from '@/utils/readonly'
 import PageHeader from '@/components/PageHeader.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import FilterBar from '@/components/FilterBar.vue'
+import StatusTag from '@/components/StatusTag.vue'
 
 /** 只读演示账号：能看工单与对话，不能认领/回复/关闭（服务端 403） */
 const ro = useReadOnly()
@@ -191,14 +194,12 @@ onUnmounted(() => detachSse?.())
       title="点标题或右侧「认领 / 回复」进入工单，弹窗底部即可认领和发送；内部备注仅管理员可见。认领、回复、关闭都会留审计。"
     />
 
-    <div class="ap-card filter ap-filter-card">
+    <FilterBar @search="onSearch" @reset="onReset">
       <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 150px" @change="onSearch">
         <el-option v-for="(label, value) in CS_STATUS_LABELS" :key="value" :label="label" :value="value" />
       </el-select>
       <el-checkbox v-model="onlyUnread" @change="onSearch">只看未读</el-checkbox>
-      <el-button @click="onSearch">查询</el-button>
-      <el-button @click="onReset">重置</el-button>
-    </div>
+    </FilterBar>
 
     <div class="ap-card">
       <el-table v-loading="loading" :data="rows" stripe class="ap-table" style="width: 100%">
@@ -213,9 +214,9 @@ onUnmounted(() => detachSse?.())
         </el-table-column>
         <el-table-column label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="statusType(row.status)" size="small">
+            <StatusTag :type="statusType(row.status)" size="small">
               {{ statusLabel(row.status) }}<span v-if="row.unread">·{{ row.unread }}</span>
-            </el-tag>
+            </StatusTag>
           </template>
         </el-table-column>
         <el-table-column label="认领人" width="110">
@@ -254,7 +255,7 @@ onUnmounted(() => detachSse?.())
         @current-change="load"
         @size-change="onSearch"
       />
-      <el-empty v-if="!loading && !rows.length" description="暂无客服工单" :image-size="90" />
+      <EmptyState v-if="!loading && !rows.length" title="暂无客服工单" hint="新的咨询到来后会显示在这里" icon="inbox" />
     </div>
 
     <el-dialog v-model="detailVisible" title="工单详情" width="680px" align-center class="ap-modal"

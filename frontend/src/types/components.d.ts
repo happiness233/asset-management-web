@@ -65,9 +65,11 @@ declare module 'vue' {
     ElTimelineItem: typeof import('element-plus/es')['ElTimelineItem']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ElUpload: typeof import('element-plus/es')['ElUpload']
+    EmptyState: typeof import('./../components/EmptyState.vue')['default']
     FeatureBanner: typeof import('./../components/FeatureBanner.vue')['default']
     FeatureTag: typeof import('./../components/FeatureTag.vue')['default']
     FileUpload: typeof import('./../components/FileUpload.vue')['default']
+    FilterBar: typeof import('./../components/FilterBar.vue')['default']
     IdCardUploadDialog: typeof import('./../components/IdCardUploadDialog.vue')['default']
     LeadFollowPanel: typeof import('./../components/LeadFollowPanel.vue')['default']
     ListingCard: typeof import('./../components/ListingCard.vue')['default']
@@ -76,6 +78,7 @@ declare module 'vue' {
     RegionCascader: typeof import('./../components/RegionCascader.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    StatusTag: typeof import('./../components/StatusTag.vue')['default']
     TypeTag: typeof import('./../components/TypeTag.vue')['default']
   }
   export interface ComponentCustomProperties {

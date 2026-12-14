@@ -18,6 +18,7 @@ import {
   type AuctionSessionView, type AuctionSignup, type AuctionOutcome, type ListingVO
 } from '@/api'
 import { useReadOnly } from '@/utils/readonly'
+import StatusTag from '@/components/StatusTag.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -208,9 +209,9 @@ async function onDelete() {
           </p>
         </div>
         <div class="head-right">
-          <el-tag :type="(STATUS_TYPE[session.status] || 'info') as never" effect="dark">
+          <StatusTag :type="(STATUS_TYPE[session.status] || 'info') as never" effect="dark">
             {{ AUCTION_STATUS_LABELS[session.status as keyof typeof AUCTION_STATUS_LABELS] }}
-          </el-tag>
+          </StatusTag>
           <el-button
             v-if="session.result?.outcome !== 'SOLD'"
             :disabled="ro.disabled"
@@ -269,9 +270,9 @@ async function onDelete() {
         <el-table :data="session.history" stripe class="ap-table" style="width: 100%">
           <el-table-column label="轮次" width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="row.sessionId === session.id ? 'primary' : 'info'" size="small" effect="plain">
+              <StatusTag :type="row.sessionId === session.id ? 'primary' : 'info'" size="small" effect="plain">
                 {{ roundLabel(row.round) }}
-              </el-tag>
+              </StatusTag>
             </template>
           </el-table-column>
           <el-table-column label="结果" width="120" align="center">
@@ -318,9 +319,9 @@ async function onDelete() {
           </el-table-column>
           <el-table-column label="状态" width="90" align="center">
             <template #default="{ row }">
-              <el-tag :type="(SIGNUP_TYPE[row.signupStatus] || 'info') as never" size="small" effect="plain">
+              <StatusTag :type="(SIGNUP_TYPE[row.signupStatus] || 'info') as never" size="small" effect="plain">
                 {{ AUCTION_SIGNUP_LABELS[row.signupStatus as keyof typeof AUCTION_SIGNUP_LABELS] }}
-              </el-tag>
+              </StatusTag>
             </template>
           </el-table-column>
           <el-table-column label="审核/初核" min-width="170">

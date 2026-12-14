@@ -19,6 +19,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import AdminReviewDrawer from './components/AdminReviewDrawer.vue'
 import AdminAssetReviewView from './AdminAssetReviewView.vue'
 import AdminConsignmentPanel from './components/AdminConsignmentPanel.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const route = useRoute()
 
@@ -231,10 +232,11 @@ onUnmounted(() => { stop?.() })
         </el-table-column>
       </el-table>
 
-      <el-empty
+      <EmptyState
         v-if="!loading && !rows.length"
-        :description="`暂无待审核的${TABS.find((t) => t.key === tab)?.label || ''}`"
-        :image-size="90"
+        :title="`暂无待审核的${TABS.find((t) => t.key === tab)?.label || ''}`"
+        hint="新的申请提交后会显示在这里"
+        icon="inbox"
       />
     </div>
 

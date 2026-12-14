@@ -18,6 +18,8 @@ import {
 } from '@/api'
 import { thumbOf } from '@/utils/media'
 import { useReadOnly } from '@/utils/readonly'
+import EmptyState from '@/components/EmptyState.vue'
+import StatusTag from '@/components/StatusTag.vue'
 
 const route = useRoute()
 /** 账号级只读：能看场次与报名名单，不能新建场次 */
@@ -147,9 +149,9 @@ async function submitQuickResult() {
           </div>
           <div class="ap-tile__head">
             <div class="ap-tile__tags">
-              <el-tag :type="(STATUS_TYPE[row.status] || 'info') as never" size="small" effect="plain">
+              <StatusTag :type="(STATUS_TYPE[row.status] || 'info') as never" size="small" effect="plain">
                 {{ AUCTION_STATUS_LABELS[row.status as keyof typeof AUCTION_STATUS_LABELS] }}
-              </el-tag>
+              </StatusTag>
               <span class="ap-tile__code">第 {{ row.round }} 轮</span>
             </div>
             <span v-if="row.signupCount" class="ap-tile__badge">{{ row.signupCount }} 人报名</span>
@@ -189,7 +191,7 @@ async function submitQuickResult() {
           </div>
           <div class="quick-tip">详情含完整公告与报名记录，建议先核对再改动</div>
         </article>
-        <el-empty v-if="!loading && !sessions.length" description="暂无法拍场次" :image-size="80" />
+        <EmptyState v-if="!loading && !sessions.length" title="暂无法拍场次" hint="点击「新建法拍场次」发布第一个场次" icon="inbox" />
       </div>
     </div>
 
