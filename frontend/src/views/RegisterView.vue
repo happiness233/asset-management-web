@@ -378,6 +378,32 @@ onMounted(() => {
           </el-result>
         </template>
 
+        <!-- 对应类型注册停用：整块表单换成维护提示，不再显示输入框与残留校验红字 -->
+        <template v-if="regLock.locked">
+          <div class="reg-paused">
+            <div class="rp-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none">
+                <circle cx="24" cy="24" r="16" stroke="currentColor" stroke-width="2"/>
+                <path d="M24 15v10M24 30v.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h1>注册暂停中</h1>
+            <p class="rp-sub">{{ regLock.bannerTip || '当前类型注册暂未开放，已有账号可正常登录。' }}</p>
+            <div v-if="regLock.reason" class="rp-box">
+              <span class="rp-label">维护原因</span>
+              <span class="rp-text">{{ regLock.reason }}</span>
+            </div>
+            <div v-if="regLock.eta" class="rp-box">
+              <span class="rp-label">预计恢复</span>
+              <span class="rp-text">{{ regLock.eta }}</span>
+            </div>
+            <div class="rp-actions">
+              <router-link to="/login" class="rp-btn">已有账号，直接登录</router-link>
+              <router-link to="/" class="rp-btn ghost">返回首页</router-link>
+            </div>
+          </div>
+        </template>
+
         <template v-else>
           <h1>注册新账号</h1>
           <p class="sub">
@@ -628,16 +654,10 @@ onMounted(() => {
               size="large"
               class="submit"
               :loading="loading"
-              :disabled="regLock.locked"
-              :title="regLock.bannerTip"
               @click="onSubmit"
             >
-              {{ regLock.locked ? (isEnt ? '企业注册暂停' : '用户注册暂停') : (isEnt ? '提交企业注册' : '注 册') }}
+              {{ isEnt ? '提交企业注册' : '注 册' }}
             </el-button>
-
-            <el-alert v-if="regLock.locked" type="warning" :closable="false" class="note">
-              <template #title>{{ regLock.bannerTip || '当前注册暂未开放，已有账号可正常登录' }}</template>
-            </el-alert>
 
             <el-alert type="info" :closable="false" class="note">
               <template #title>
@@ -806,6 +826,36 @@ onMounted(() => {
 .form-area {
   padding: 32px 40px 28px;
 }
+
+/* 注册停用：整块表单换成维护提示 */
+.reg-paused {
+  padding: 24px 8px 8px;
+  text-align: center;
+}
+.rp-icon {
+  width: 64px; height: 64px; margin: 0 auto 18px;
+  border-radius: 50%; display: grid; place-items: center;
+  background: #eff6ff; color: var(--ap-primary, #1d4ed8);
+}
+.rp-icon svg { width: 34px; height: 34px; }
+.reg-paused h1 { margin: 0 0 10px; font-size: 22px; }
+.rp-sub {
+  margin: 0 0 20px; font-size: 13px; line-height: 1.7;
+  color: var(--ap-text-secondary);
+}
+.rp-box {
+  display: flex; gap: 10px; align-items: flex-start; text-align: left;
+  padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--ap-border);
+  border-radius: 8px; background: #fafbfc; font-size: 13px; line-height: 1.6;
+}
+.rp-label { flex: 0 0 64px; color: var(--ap-text-secondary); }
+.rp-text { flex: 1; color: var(--ap-text); }
+.rp-actions { margin-top: 20px; display: flex; gap: 10px; justify-content: center; }
+.rp-btn {
+  display: inline-block; padding: 9px 20px; border-radius: 8px;
+  background: var(--ap-primary, #1d4ed8); color: #fff; font-size: 13px; text-decoration: none;
+}
+.rp-btn.ghost { background: #fff; color: var(--ap-text); border: 1px solid var(--ap-border); }
 
 .form-area h1 {
   margin: 0 0 6px;
