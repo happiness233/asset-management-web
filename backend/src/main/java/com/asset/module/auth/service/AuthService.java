@@ -170,6 +170,11 @@ public class AuthService {
 
         loginLogService.record(user.getId(), username, ip, userAgent, true, null);
         touchLogin(user, ip, userAgent);
+        // 清掉该账号遗留的空闲计时：SessionGuard 的 idle 记录按账号共享、
+        // 且"非首次见到"才判超时。若不清，旧时间戳会让刚登录成功的第一个请求
+        // （fetchSecurityPolicy / /me）被判空闲超时 → 401 → 前端硬跳登录页，
+        // 表现为"一键体验偶尔失败、刷新一下再点就好了"。新登录即代表活跃。
+        sessionGuard.forget(user.getId());
 
         String token = tokenProvider.createToken(
                 user.getId(), user.getUsername(), user.getRole(), user.getAdminRole(),
