@@ -23,6 +23,7 @@ import {
   type SmsChannel, type UserType
 } from '@/api'
 import { useUserStore } from '@/stores/user'
+import { loadFeatures, featureLock } from '@/utils/features'
 
 const route = useRoute()
 const router = useRouter()
@@ -228,6 +229,9 @@ async function onSendSms() {
 
 const isEnt = computed(() => form.value.userType === 'ENTERPRISE')
 
+/** 注册开关：个人与企业各自独立，停用时锁提交按钮（服务端仍会真拦截） */
+const regLock = computed(() => featureLock(isEnt.value ? 'REGISTER_ENTERPRISE' : 'REGISTER_PERSONAL'))
+
 const rules = computed<FormRules>(() => ({
   username: [{ validator: validateUsername, trigger: 'blur' }],
   phone: [{ validator: validatePhone, trigger: 'blur' }],
@@ -249,6 +253,11 @@ function onTypeChange() {
 
 // ---------------- 提交 ----------------
 async function onSubmit() {
+  // 开关兜底：按钮已禁用，但缓存过期/状态刚变时仍要拦一道，文案与服务端一致
+  if (regLock.value.locked) {
+    ElMessage.warning(regLock.value.shortTip || '当前注册暂未开放')
+    return
+  }
   if (!formRef.value) return
   if (!form.value.agree) {
     ElMessage.warning('请先阅读并同意《用户服务协议》与《隐私政策》')
@@ -292,6 +301,7 @@ onMounted(() => {
   }
   refreshCaptcha()
   loadSmsChannel()
+  void loadFeatures()
 })
 </script>
 
@@ -618,10 +628,16 @@ onMounted(() => {
               size="large"
               class="submit"
               :loading="loading"
+              :disabled="regLock.locked"
+              :title="regLock.bannerTip"
               @click="onSubmit"
             >
-              {{ isEnt ? '提交企业注册' : '注 册' }}
+              {{ regLock.locked ? (isEnt ? '企业注册暂停' : '用户注册暂停') : (isEnt ? '提交企业注册' : '注 册') }}
             </el-button>
+
+            <el-alert v-if="regLock.locked" type="warning" :closable="false" class="note">
+              <template #title>{{ regLock.bannerTip || '当前注册暂未开放，已有账号可正常登录' }}</template>
+            </el-alert>
 
             <el-alert type="info" :closable="false" class="note">
               <template #title>

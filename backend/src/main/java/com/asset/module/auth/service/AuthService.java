@@ -10,6 +10,8 @@ import com.asset.module.auth.dto.RegisterRequest;
 import com.asset.module.auth.dto.UserVO;
 import com.asset.module.auth.entity.SysUser;
 import com.asset.module.auth.mapper.SysUserMapper;
+import com.asset.module.feature.service.FeatureCatalog;
+import com.asset.module.feature.service.FeatureSwitchService;
 import com.asset.module.invite.entity.InviteCode;
 import com.asset.module.invite.mapper.InviteCodeMapper;
 import com.asset.module.message.entity.SysMessage;
@@ -79,6 +81,7 @@ public class AuthService {
     private final SessionGuard sessionGuard;
     private final AdminSessionService adminSessionService;
     private final SmsCodeService smsCodeService;
+    private final FeatureSwitchService featureSwitch;
 
     /**
      * 用于"账号不存在"时也消耗一次 BCrypt 比对时间。
@@ -98,7 +101,8 @@ public class AuthService {
                        LoginThrottleService loginThrottle,
                        SessionGuard sessionGuard,
                        AdminSessionService adminSessionService,
-                       SmsCodeService smsCodeService) {
+                       SmsCodeService smsCodeService,
+                       FeatureSwitchService featureSwitch) {
         this.userMapper = userMapper;
         this.policyMapper = policyMapper;
         this.passwordEncoder = passwordEncoder;
@@ -112,6 +116,7 @@ public class AuthService {
         this.sessionGuard = sessionGuard;
         this.adminSessionService = adminSessionService;
         this.smsCodeService = smsCodeService;
+        this.featureSwitch = featureSwitch;
         this.timingDummyHash = passwordEncoder.encode("timing-equalizer-not-a-real-password");
     }
 
@@ -348,6 +353,15 @@ public class AuthService {
         boolean enterprise = "ENTERPRISE".equals(userType);
         if (!enterprise && !"PERSONAL".equals(userType)) {
             throw BusinessException.badRequest("账号类型不正确");
+        }
+
+        // 注册开关（只停注册、不停登录）：个人与企业各自独立，可只停一类。
+        // 放在请求体校验之前，维护期不泄露用户名/手机号是否已被占用。
+        // 登录不设开关——它是系统生命线，关掉且管理员会话过期就再也进不来改。
+        String regCode = enterprise ? "REGISTER_ENTERPRISE" : "REGISTER_PERSONAL";
+        if (featureSwitch.blocks(regCode, "POST")) {
+            String name = FeatureCatalog.find(regCode).map(FeatureCatalog.Def::name).orElse(regCode);
+            throw new BusinessException(423, name + "暂未开放，请稍后再试；已有账号可正常登录");
         }
 
         String username = req.username().trim();

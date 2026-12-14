@@ -108,6 +108,8 @@ export const FEATURE_LABELS: Record<string, string> = {
   LEAD_INTENT: '意向与锁定',
   INTENT_SUBMIT: '提交意向',
   ASSET_LOCK: '抢先锁定',
+  REGISTER_PERSONAL: '用户注册',
+  REGISTER_ENTERPRISE: '企业注册',
   USER_CENTER: '用户',
   CONSIGNMENT: '我的委托',
   CONSIGNMENT_APPLY: '提交委托申请',

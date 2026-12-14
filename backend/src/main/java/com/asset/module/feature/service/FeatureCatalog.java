@@ -144,6 +144,14 @@ public final class FeatureCatalog {
             new Def("ASSET_LOCK", "抢先锁定", "LEAD_INTENT", SCOPE_PORTAL,
                     "排他锁定与取消；风控规则调整时最先停", TABS_PORTAL),
 
+            // ---- 注册入口：个人与企业各自独立，可只停一类 ----
+            // 登录不设开关：它是系统生命线，一旦被关且管理员会话过期就再也进不来改开关。
+            // 注册区分两类：名额满/灰度期只放一种账号时，只停对应的那个。
+            new Def("REGISTER_PERSONAL", "用户注册", null, SCOPE_PORTAL,
+                    "个人账号注册入口；停用后个人不能注册，登录与已有账号不受影响", TABS_PORTAL),
+            new Def("REGISTER_ENTERPRISE", "企业注册", null, SCOPE_PORTAL,
+                    "企业账号注册入口；停用后企业不能注册，登录与已有企业账号不受影响", TABS_PORTAL),
+
             // ---- 用户中心（个人）：委托 / 认证 / 客服 / 资料 ----
             new Def("USER_CENTER", "用户", null, SCOPE_PORTAL,
                     "个人中心整体入口：我的委托、认证中心、我的客服、账号资料", TABS_PORTAL),
