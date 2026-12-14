@@ -243,7 +243,12 @@ onUnmounted(onMockDataChange(load))
         </el-table-column>
       
         <template #empty>
-          <EmptyState :title="activeTab === 'PENDING' ? '暂无待审核资产' : '暂无记录'" icon="inbox" compact />
+          <EmptyState
+            :title="activeTab === 'PENDING' ? '暂无待审核资产' : '暂无记录'"
+            hint="新的申请提交后会显示在这里"
+            icon="inbox"
+            compact
+          />
         </template>
       </el-table>
     </div>

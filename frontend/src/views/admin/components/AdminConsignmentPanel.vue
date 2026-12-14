@@ -162,7 +162,12 @@ async function onReview(approved: boolean) {
       </el-table-column>
     
         <template #empty>
-          <EmptyState title="暂无待处理的委托" icon="inbox" compact />
+          <EmptyState
+            title="暂无待处理的委托"
+            hint="新的申请提交后会显示在这里"
+            icon="inbox"
+            compact
+          />
         </template>
       </el-table>
 
