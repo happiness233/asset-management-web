@@ -179,7 +179,31 @@ async function submitUnban() {
         class="need-admin"
       />
 
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="onLogin">
+      <!-- 登录停用：不显示输入框，整块换成维护提示；管理员入口保留在维护块内 -->
+      <div v-if="loginLock.locked" class="login-paused">
+        <div class="lp-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="16" stroke="currentColor" stroke-width="2"/>
+            <path d="M24 15v10M24 30v.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2 class="lp-title">登录暂停中</h2>
+        <p class="lp-sub">{{ loginLock.bannerTip || '登录暂不开放，请稍后再试。' }}</p>
+        <div v-if="loginLock.reason" class="lp-box">
+          <span class="lp-label">维护原因</span>
+          <span class="lp-text">{{ loginLock.reason }}</span>
+        </div>
+        <div v-if="loginLock.eta" class="lp-box">
+          <span class="lp-label">预计恢复</span>
+          <span class="lp-text">{{ loginLock.eta }}</span>
+        </div>
+        <el-button type="primary" class="lp-admin-btn" @click="adminLoginVisible = true">
+          系统管理员登录 →
+        </el-button>
+        <p class="lp-hint">仅系统管理员可借此进入后台调整开关</p>
+      </div>
+
+      <el-form v-else ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="onLogin">
         <el-form-item label="用户名" prop="username">
           <el-input v-model="form.username" size="large" placeholder="请输入用户名" clearable>
             <template #prefix><el-icon><User /></el-icon></template>
@@ -198,22 +222,9 @@ async function submitUnban() {
           </el-input>
         </el-form-item>
 
-        <el-button
-          type="primary" size="large" class="submit"
-          :loading="loading" :disabled="loginLock.locked" :title="loginLock.bannerTip"
-          @click="onLogin"
-        >
-          {{ loginLock.locked ? '暂不开放' : '登 录' }}
+        <el-button type="primary" size="large" class="submit" :loading="loading" @click="onLogin">
+          登 录
         </el-button>
-        <div v-if="loginLock.locked" class="login-notice">
-          {{ loginLock.bannerTip || '登录暂不开放' }}
-          <br>系统管理员请使用下方「系统管理员登录」进入后台调整。
-        </div>
-        <el-button
-          v-if="loginLock.locked"
-          text type="primary" class="admin-login-link"
-          @click="adminLoginVisible = true"
-        >系统管理员登录 →</el-button>
       </el-form>
 
       <!-- 注册已接通真实接口，两种模式下都保留入口 -->
@@ -436,21 +447,27 @@ async function submitUnban() {
   color: var(--ap-primary);
 }
 
-.login-notice {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid #fed7aa;
-  border-radius: 8px;
-  background: #fff7ed;
-  color: #c2410c;
-  font-size: 12px;
-  line-height: 1.7;
-  text-align: center;
+/* 登录停用：整块换成维护提示 */
+.login-paused { text-align: center; padding: 8px 4px 4px; }
+.lp-icon {
+  width: 60px; height: 60px; margin: 0 auto 16px;
+  border-radius: 50%; display: grid; place-items: center;
+  background: #eff6ff; color: var(--ap-primary, #1d4ed8);
 }
-.admin-login-link {
-  display: block;
-  margin: 10px auto 0;
-  font-size: 13px;
+.lp-icon svg { width: 32px; height: 32px; }
+.lp-title { margin: 0 0 10px; font-size: 20px; }
+.lp-sub {
+  margin: 0 0 18px; font-size: 13px; line-height: 1.7;
+  color: var(--ap-text-secondary);
 }
+.lp-box {
+  display: flex; gap: 10px; align-items: flex-start; text-align: left;
+  padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--ap-border);
+  border-radius: 8px; background: #fafbfc; font-size: 13px; line-height: 1.6;
+}
+.lp-label { flex: 0 0 64px; color: var(--ap-text-secondary); }
+.lp-text { flex: 1; color: var(--ap-text); }
+.lp-admin-btn { width: 100%; margin-top: 10px; }
+.lp-hint { margin: 10px 0 0; font-size: 12px; color: var(--ap-text-secondary); }
 .admin-login-tip { margin-bottom: 16px; }
 </style>
