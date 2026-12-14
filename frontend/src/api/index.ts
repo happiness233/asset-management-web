@@ -3957,6 +3957,11 @@ export function submitAuctionSignup(form: AuctionSignupForm): Promise<{ signupNo
     }).then((v) => ({ signupNo: v.signupNo }))
 }
 
+/** 取消报名：仅本人、初核阶段、报名截止前可取消 */
+export function cancelAuctionSignup(signupId: number): Promise<void> {
+  return request<void>({ url: `/portal/auction-signups/${signupId}`, method: 'delete' })
+}
+
 export function reviewAuctionSignup(
   signupId: number,
   approved: boolean,

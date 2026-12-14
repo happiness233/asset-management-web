@@ -334,6 +334,52 @@ public class AuctionService {
                 .write();
     }
 
+    /**
+     * 用户取消报名：仅本人、且报名仍在初核阶段（PENDING/APPROVED）可取消费格。
+     *
+     * <p>铁律：
+     * <ul>
+     *   <li>归属只认 token：条件带 user_id，改不到别人的报名；</li>
+     *   <li>用条件更新（WHERE status IN），0 行即已被审核/取消，防并发；</li>
+     *   <li>必须在报名截止前：开拍后不可取消；已有结果不可取消；</li>
+     *   <li>取消后允许重新报名（submit 的防重查询已排除 CANCELED）。</li>
+     * </ul>
+     */
+    @Transactional
+    public void cancelSignup(Long userId, Long signupId) {
+        AuctionSignup s = signupId == null ? null : signupMapper.selectById(signupId);
+        if (s == null) throw BusinessException.notFound("报名记录不存在");
+        if (!userId.equals(s.getUserId())) {
+            throw BusinessException.forbidden("只能取消本人的报名");
+        }
+        if (!"PENDING".equals(s.getSignupStatus()) && !"APPROVED".equals(s.getSignupStatus())) {
+            // 幂等：已取消的直接返回，不报错（前端二次点击/重复提交友好）
+            if ("CANCELED".equals(s.getSignupStatus())) return;
+            throw BusinessException.badRequest("该报名已处理，无法取消");
+        }
+        AuctionSession session = sessionMapper.selectById(s.getSessionId());
+        if (session == null || (session.getDeleted() != null && session.getDeleted() == 1)) {
+            throw BusinessException.badRequest("场次已不存在，无法取消报名");
+        }
+        if (!"SIGNUP_OPEN".equals(deriveStatus(session))
+                || resultMapper.selectById(session.getId()) != null) {
+            throw BusinessException.badRequest("报名已截止或场次已结束，无法取消");
+        }
+        int rows = signupMapper.update(null, Wrappers.<AuctionSignup>lambdaUpdate()
+                .eq(AuctionSignup::getId, signupId)
+                .eq(AuctionSignup::getUserId, userId)
+                .in(AuctionSignup::getSignupStatus, "PENDING", "APPROVED")
+                .set(AuctionSignup::getSignupStatus, "CANCELED")
+                .set(AuctionSignup::getBidderNo, null));
+        if (rows == 0) {
+            // 并发下状态已被审核/取消，按幂等处理
+            return;
+        }
+        pushMessage(userId, "法拍报名已取消",
+                "报名号 " + s.getSignupNo() + " 已取消，如需参拍请在报名截止前重新报名。",
+                "/my/auction-signups");
+    }
+
     // ------------------------------------------------------------------
     //  结果与场次管理
     // ------------------------------------------------------------------

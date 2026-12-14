@@ -8,6 +8,7 @@ import com.asset.security.AdminPrincipal;
 import com.asset.security.AuthContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -58,6 +59,13 @@ public class PortalAuctionController {
     @PostMapping("/auction-signups")
     public R<AuctionDtos.SignupVO> signup(@RequestBody AuctionDtos.SignupForm form) {
         return R.ok(service.submit(currentUserId(), form));
+    }
+
+    @Operation(summary = "取消报名", description = "仅本人、初核阶段、报名截止前可取消；取消后可重新报名")
+    @DeleteMapping("/auction-signups/{id}")
+    public R<Void> cancelSignup(@PathVariable Long id) {
+        service.cancelSignup(currentUserId(), id);
+        return R.ok();
     }
 
     // 开拍提醒订阅列表由 /portal/my/auction-reminders 提供；此处只处理报名。

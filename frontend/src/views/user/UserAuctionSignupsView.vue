@@ -6,8 +6,9 @@
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  fetchMyAuctionSignups, fetchAuctionSessions, onMockDataChange,
+  fetchMyAuctionSignups, fetchAuctionSessions, cancelAuctionSignup, onMockDataChange,
   AUCTION_SIGNUP_LABELS,
   type AuctionSignup, type AuctionSessionView
 } from '@/api'
@@ -40,6 +41,27 @@ async function load() {
     sessions.value = all
   } finally {
     loading.value = false
+  }
+}
+
+/** 取消报名：二次确认后调用，成功后刷新列表 */
+async function onCancel(raw: unknown) {
+  const row = raw as AuctionSignup
+  try {
+    await ElMessageBox.confirm(
+      `确认取消报名「${row.signupNo}」？取消后如需参拍，需在报名截止前重新报名。`,
+      '取消报名',
+      { type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '再想想' }
+    )
+  } catch {
+    return
+  }
+  try {
+    await cancelAuctionSignup(row.id)
+    ElMessage.success('已取消报名')
+    await load()
+  } catch {
+    // 错误提示由请求拦截器统一处理（如"报名已截止，无法取消"）
   }
 }
 
@@ -83,6 +105,16 @@ onUnmounted(() => { stop?.() })
         <el-table-column prop="createdAt" label="报名时间" width="170" />
         <el-table-column label="审核备注" min-width="180">
           <template #default="{ row }">{{ row.reviewRemark || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="100" align="center" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.signupStatus === 'PENDING' || row.signupStatus === 'APPROVED'"
+              type="danger" link size="small"
+              @click="onCancel(row)"
+            >取消报名</el-button>
+            <span v-else>—</span>
+          </template>
         </el-table-column>
       </el-table>
       <el-empty v-if="!loading && !rows.length" description="还没有法拍报名记录" :image-size="90">
