@@ -229,8 +229,10 @@ async function onSendSms() {
 
 const isEnt = computed(() => form.value.userType === 'ENTERPRISE')
 
-/** 注册开关：个人与企业各自独立，停用时锁提交按钮（服务端仍会真拦截） */
+/** 注册开关：个人与企业各自独立；停用的类型在类型卡上标记，表单换成维护提示 */
 const regLock = computed(() => featureLock(isEnt.value ? 'REGISTER_ENTERPRISE' : 'REGISTER_PERSONAL'))
+const personalPaused = computed(() => featureLock('REGISTER_PERSONAL').locked)
+const enterprisePaused = computed(() => featureLock('REGISTER_ENTERPRISE').locked)
 
 const rules = computed<FormRules>(() => ({
   username: [{ validator: validateUsername, trigger: 'blur' }],
@@ -378,7 +380,41 @@ onMounted(() => {
           </el-result>
         </template>
 
-        <!-- 对应类型注册停用：整块表单换成维护提示，不再显示输入框与残留校验红字 -->
+        <!-- 公共：标题 + 账号类型选择。无论哪类被停用都要能切换，否则停一类就把另一类也锁死了 -->
+        <h1>注册新账号</h1>
+        <p class="sub">
+          已有账号？
+          <router-link to="/login" class="link">直接登录</router-link>
+        </p>
+
+        <div class="type-select" :data-usertype="form.userType">
+          <div
+            class="type-item"
+            :class="{ active: form.userType === 'PERSONAL' }"
+            @click="form.userType = 'PERSONAL'; onTypeChange()"
+          >
+            <el-icon class="type-icon"><User /></el-icon>
+            <div>
+              <b>个人用户</b>
+              <p>购房、承租、个人投资参拍</p>
+              <span v-if="personalPaused" class="type-paused">暂停注册</span>
+            </div>
+          </div>
+          <div
+            class="type-item"
+            :class="{ active: form.userType === 'ENTERPRISE' }"
+            @click="form.userType = 'ENTERPRISE'; onTypeChange()"
+          >
+            <el-icon class="type-icon"><OfficeBuilding /></el-icon>
+            <div>
+              <b>企业 / 机构</b>
+              <p>可发布资产，需邀请码</p>
+              <span v-if="enterprisePaused" class="type-paused">暂停注册</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 当前选中类型被停用：整块表单换成维护提示，不再显示输入框与残留校验红字 -->
         <template v-if="regLock.locked">
           <div class="reg-paused">
             <div class="rp-icon" aria-hidden="true">
@@ -387,7 +423,7 @@ onMounted(() => {
                 <path d="M24 15v10M24 30v.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
               </svg>
             </div>
-            <h1>注册暂停中</h1>
+            <h2 class="rp-title">注册暂停中</h2>
             <p class="rp-sub">{{ regLock.bannerTip || '当前类型注册暂未开放，已有账号可正常登录。' }}</p>
             <div v-if="regLock.reason" class="rp-box">
               <span class="rp-label">维护原因</span>
@@ -405,38 +441,6 @@ onMounted(() => {
         </template>
 
         <template v-else>
-          <h1>注册新账号</h1>
-          <p class="sub">
-            已有账号？
-            <router-link to="/login" class="link">直接登录</router-link>
-          </p>
-
-          <!-- 账号类型 -->
-          <div class="type-select" :data-usertype="form.userType">
-            <div
-              class="type-item"
-              :class="{ active: form.userType === 'PERSONAL' }"
-              @click="form.userType = 'PERSONAL'; onTypeChange()"
-            >
-              <el-icon class="type-icon"><User /></el-icon>
-              <div>
-                <b>个人用户</b>
-                <p>购房、承租、个人投资参拍</p>
-              </div>
-            </div>
-            <div
-              class="type-item"
-              :class="{ active: form.userType === 'ENTERPRISE' }"
-              @click="form.userType = 'ENTERPRISE'; onTypeChange()"
-            >
-              <el-icon class="type-icon"><OfficeBuilding /></el-icon>
-              <div>
-                <b>企业 / 机构</b>
-                <p>可发布资产，需邀请码</p>
-              </div>
-            </div>
-          </div>
-
           <!-- 企业注册说明 -->
           <el-alert
             v-if="isEnt"
@@ -838,7 +842,12 @@ onMounted(() => {
   background: #eff6ff; color: var(--ap-primary, #1d4ed8);
 }
 .rp-icon svg { width: 34px; height: 34px; }
-.reg-paused h1 { margin: 0 0 10px; font-size: 22px; }
+.rp-title { margin: 0 0 10px; font-size: 20px; }
+.type-paused {
+  display: inline-block; margin-top: 5px; padding: 2px 8px;
+  border-radius: 10px; background: #fef3c7; color: #b45309;
+  font-size: 11px; font-weight: 500;
+}
 .rp-sub {
   margin: 0 0 20px; font-size: 13px; line-height: 1.7;
   color: var(--ap-text-secondary);
