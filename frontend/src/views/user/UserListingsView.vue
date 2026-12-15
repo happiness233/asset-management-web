@@ -319,15 +319,12 @@ load()
         </el-table-column>
       
         <template #empty>
-          <EmptyState title="暂无数据" icon="inbox" compact />
+          <EmptyState
+            :title="canPublish ? '还没有发布过资产' : '暂无数据'"
+            :hint="canPublish ? '点击右上角开始发布你的第一处资产' : ''"
+          />
         </template>
       </el-table>
-
-      <el-empty
-        v-if="!loading && !rows.length"
-        :description="canPublish ? '还没有发布过资产，点击右上角开始发布' : '暂无数据'"
-        :image-size="90"
-      />
     </div>
 
     <!-- 发布/编辑弹窗（企业发布需审核） -->

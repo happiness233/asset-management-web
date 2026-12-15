@@ -265,7 +265,7 @@ watch(() => route.query.id, async (id) => {
         </el-table-column>
       
         <template #empty>
-          <EmptyState title="暂无数据" icon="inbox" compact />
+          <EmptyState title="还没有咨询记录" hint="有资产或交易问题时，可以点击上方「发起咨询」" />
         </template>
       </el-table>
       <el-pagination
@@ -278,7 +278,6 @@ watch(() => route.query.id, async (id) => {
         @current-change="load"
         @size-change="onSearch"
       />
-      <el-empty v-if="!loading && !rows.length" description="还没有咨询记录" :image-size="90" />
     </div>
 
     <!-- 发起咨询 -->
@@ -322,7 +321,7 @@ watch(() => route.query.id, async (id) => {
             </div>
             <div class="cs-msg-body">{{ m.content }}</div>
           </div>
-          <el-empty v-if="!detail.messages.length" description="暂无消息" :image-size="60" />
+          <EmptyState v-if="!detail.messages.length" title="暂无消息" icon="doc" compact />
         </div>
         <el-input v-model="replyText" type="textarea" :rows="3" maxlength="1000"
           placeholder="继续补充说明（敏感信息请勿填写）" />

@@ -167,7 +167,7 @@ defineExpose({ refresh })
             查看全部
           </el-button>
         </div>
-        <el-empty v-if="!messages.length" description="暂无消息" :image-size="70" />
+        <EmptyState v-if="!messages.length" title="暂无消息" icon="inbox" compact />
         <div
           v-for="m in messages"
           :key="m.id"
@@ -213,7 +213,7 @@ defineExpose({ refresh })
         <el-table-column prop="createdAt" label="提交时间" width="165" />
       
         <template #empty>
-          <EmptyState title="暂无数据" icon="inbox" compact />
+          <EmptyState title="还没有提交过意向" hint="在资产大厅看到感兴趣的资产，可以随时提交意向" compact />
         </template>
       </el-table>
     </div>

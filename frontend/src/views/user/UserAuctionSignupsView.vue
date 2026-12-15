@@ -119,12 +119,11 @@ onUnmounted(() => { stop?.() })
         </el-table-column>
       
         <template #empty>
-          <EmptyState title="暂无数据" icon="inbox" compact />
+          <EmptyState title="还没有法拍报名记录" hint="报名后可以在这里查看场次与审核进度">
+            <el-button type="primary" @click="router.push('/foreclosure')">查看正在报名的场次</el-button>
+          </EmptyState>
         </template>
       </el-table>
-      <el-empty v-if="!loading && !rows.length" description="还没有法拍报名记录" :image-size="90">
-        <el-button type="primary" @click="router.push('/foreclosure')">查看正在报名的场次</el-button>
-      </el-empty>
     </div>
   </div>
 </template>

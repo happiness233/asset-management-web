@@ -9,6 +9,7 @@ import { fetchMyFavorites, toggleFavorite, type ListingVO, onMockDataChange
 } from '@/api'
 import { useUserStore } from '@/stores/user'
 import ListingCard from '@/components/ListingCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const userStore = useUserStore()
 
@@ -63,9 +64,9 @@ onUnmounted(() => { stopMock?.() })
       </div>
     </div>
 
-    <el-empty v-if="!loading && list.length === 0" description="还没有关注的资产">
+    <EmptyState v-if="!loading && list.length === 0" title="还没有关注的资产" hint="收藏感兴趣的资产，方便随时回来看">
       <el-button type="primary" @click="router.push('/listings')">去资产大厅看看</el-button>
-    </el-empty>
+    </EmptyState>
   </div>
 </template>
 

@@ -10,6 +10,7 @@ import {
   fetchMyMessages, markMessageRead, markAllMessagesRead, deleteMessage, clearMyMessages,
   type MessageItem, type MessageType, onMockDataChange
 } from '@/api'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -159,7 +160,7 @@ onUnmounted(() => { stopMock?.() })
         </div>
       </div>
 
-      <el-empty v-if="!loading && !filtered.length" description="暂无消息" :image-size="80" />
+      <EmptyState v-if="!loading && !filtered.length" title="暂无消息" icon="inbox" />
     </div>
   </div>
 </template>

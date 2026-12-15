@@ -442,12 +442,11 @@ onUnmounted(() => { stop?.() })
         </el-table-column>
       
         <template #empty>
-          <EmptyState title="暂无数据" icon="inbox" compact />
+          <EmptyState title="还没有委托记录" hint="提交委托后，平台会复核并帮助你上架资产">
+            <el-button type="primary" :disabled="applyLock.locked" @click="openCreate">申请委托</el-button>
+          </EmptyState>
         </template>
       </el-table>
-      <el-empty v-if="!loading && !rows.length" description="还没有委托记录" :image-size="90">
-        <el-button type="primary" :disabled="applyLock.locked" @click="openCreate">申请委托</el-button>
-      </el-empty>
     </div>
 
     <!-- 申请 / 编辑委托 -->
