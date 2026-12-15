@@ -309,7 +309,32 @@ onMounted(() => {
 
 <template>
   <div class="reg">
-    <div class="reg-box">
+    <!-- 注册成功：整页只留成功卡片，不再显示注册流程与输入框 -->
+    <div v-if="success" class="reg-success-page">
+      <el-result
+        :icon="isEnterpriseReg ? 'info' : 'success'"
+        :title="isEnterpriseReg ? '企业账号注册成功' : '注册成功'"
+        :sub-title="`欢迎你，${registeredName}`"
+      >
+        <template #extra>
+          <p class="success-tip">
+            <template v-if="isEnterpriseReg">
+              账号已创建并自动登录。企业资质正在审核中（通常 1 个工作日内完成），<br />
+              <b>审核通过后即可发布资产</b>；审核结果会在「系统消息」中通知你。<br />
+              期间你可以正常浏览资产、提交意向与关注资产。
+            </template>
+            <template v-else>
+              账号已创建并自动登录。<br />
+              现在可以浏览资产、提交意向，或在个人中心查看处理进度。
+            </template>
+          </p>
+          <el-button type="primary" @click="router.push('/my')">进入个人中心</el-button>
+          <el-button @click="router.push('/listings')">去资产大厅</el-button>
+        </template>
+      </el-result>
+    </div>
+
+    <div v-else class="reg-box">
       <!-- 左侧：价值说明 -->
       <aside class="intro">
         <router-link to="/" class="brand">
@@ -356,30 +381,6 @@ onMounted(() => {
 
       <!-- 右侧：注册表单 -->
       <main class="form-area">
-        <template v-if="success">
-          <el-result
-            :icon="isEnterpriseReg ? 'info' : 'success'"
-            :title="isEnterpriseReg ? '企业账号注册成功' : '注册成功'"
-            :sub-title="`欢迎你，${registeredName}`"
-          >
-            <template #extra>
-              <p class="success-tip">
-                <template v-if="isEnterpriseReg">
-                  账号已创建并自动登录。企业资质正在审核中（通常 1 个工作日内完成），<br />
-                  <b>审核通过后即可发布资产</b>；审核结果会在「系统消息」中通知你。<br />
-                  期间你可以正常浏览资产、提交意向与关注资产。
-                </template>
-                <template v-else>
-                  账号已创建并自动登录。<br />
-                  现在可以浏览资产、提交意向，或在个人中心查看处理进度。
-                </template>
-              </p>
-              <el-button type="primary" @click="router.push('/my')">进入个人中心</el-button>
-              <el-button @click="router.push('/listings')">去资产大厅</el-button>
-            </template>
-          </el-result>
-        </template>
-
         <!-- 公共：标题 + 账号类型选择。无论哪类被停用都要能切换，否则停一类就把另一类也锁死了 -->
         <h1>注册新账号</h1>
         <p class="sub">
@@ -746,6 +747,16 @@ onMounted(() => {
   overflow: hidden;
   display: grid;
   grid-template-columns: 380px 1fr;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+}
+
+/* 注册成功：只留一张居中的白卡片，不显示注册流程与输入框 */
+.reg-success-page {
+  width: 100%;
+  max-width: 620px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 48px 32px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
 }
 
