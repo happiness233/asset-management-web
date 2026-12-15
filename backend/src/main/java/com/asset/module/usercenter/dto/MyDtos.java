@@ -106,6 +106,10 @@ public final class MyDtos {
     public record PasswordRequest(String oldPassword, String newPassword) {
     }
 
+    /** 自助修改展示资料：只收可展示字段，登录账号/角色/状态一律不接受前端传值 */
+    public record ProfileRequest(String nickname, String realName, String phone, String company) {
+    }
+
     public record ReasonRequest(String reason) {
     }
 

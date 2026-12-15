@@ -2166,6 +2166,20 @@ export function changePassword(
     }).then(() => afterMyWrite(true as const))
 }
 
+/** 修改展示资料（昵称 / 真实姓名 / 手机号 / 单位名称），归属只认 token */
+export function updateMyProfile(profile: {
+  nickname: string
+  realName?: string
+  phone: string
+  company?: string
+}): Promise<true> {
+  return request<void>({
+    url: '/portal/my/profile',
+    method: 'put',
+    data: profile
+  }).then(() => afterMyWrite(true as const))
+}
+
 // ===================================================================
 //  实名唯一性校验
 //  一个身份证号只能绑定一个账号，防止「换马甲」绕过认证与风控

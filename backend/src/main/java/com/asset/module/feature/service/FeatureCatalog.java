@@ -232,6 +232,7 @@ public final class FeatureCatalog {
             // 不受功能开关约束。早期只拦注销、放行改密，结果是"停用后照样能改密"，
             // 与运营"维护中"的预期不符，已改正。
             new Rule("PUT", "/api/portal/my/password", "USER_PROFILE"),
+            new Rule("PUT", "/api/portal/my/profile", "USER_PROFILE"),
             new Rule("POST", "/api/portal/my/cancel-request", "USER_PROFILE"),
             new Rule("POST", "/api/portal/my/cancel-withdraw", "USER_PROFILE"),
             new Rule("*", "/api/portal/my/leads/**", "LEAD_INTENT"),

@@ -165,6 +165,13 @@ public class PortalMyController {
         return R.ok();
     }
 
+    @Operation(summary = "修改展示资料", description = "昵称/真实姓名/手机号/单位名称；归属只认 token，功能开关 USER_PROFILE/ENT_PROFILE 生效")
+    @PutMapping("/profile")
+    public R<Void> updateProfile(@RequestBody MyDtos.ProfileRequest req) {
+        accountService.updateProfile(currentUserId(), req);
+        return R.ok();
+    }
+
     @Operation(summary = "申请注销账号", description = "只置 PENDING，复核仍在后台")
     @PostMapping("/cancel-request")
     public R<Void> cancelRequest(@RequestBody MyDtos.ReasonRequest req) {

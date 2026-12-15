@@ -2,14 +2,15 @@
 /**
  * 账号资料：基本信息展示 + 改密 + 注销申请
  *
- * 注意：昵称/手机号这类资料目前只做本地保存（`patchUser`），没有对应的服务端接口；
- * 真正落库的是改密与注销申请——而这两类写操作受功能开关 `账号资料` 约束。
+ * 昵称/真实姓名/手机号/单位名称走 `PUT /api/portal/my/profile` 真正落库，
+ * 保存后从 /auth/me 重新拉一次，保证本地与库一致、刷新不回退；
+ * 改密与注销申请也受同一个功能开关 `账号资料` 约束（个人 USER_PROFILE / 企业 ENT_PROFILE）。
  */
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { changePassword, requestAccountCancel, withdrawAccountCancel } from '@/api'
+import { changePassword, requestAccountCancel, withdrawAccountCancel, updateMyProfile } from '@/api'
 import FeatureBanner from '@/components/FeatureBanner.vue'
 import { featureForRole, featureLock } from '@/utils/features'
 
@@ -152,19 +153,24 @@ const entStatus = computed(() => {
 
 async function onSave() {
   if (!formRef.value) return
-  await formRef.value.validate((valid) => {
+  await formRef.value.validate(async (valid) => {
     if (!valid) return
     saving.value = true
-    setTimeout(() => {
-      userStore.patchUser({
+    try {
+      // 真正落库：以前这里只调 patchUser 改 localStorage，刷新后会被 /auth/me 拉回旧值
+      await updateMyProfile({
         nickname: form.value.nickname,
         realName: form.value.realName,
         phone: form.value.phone,
         company: form.value.company
       })
-      saving.value = false
+      await userStore.refreshProfile()
       ElMessage.success('资料已保存')
-    }, 400)
+    } catch (e) {
+      ElMessage.error((e as Error).message || '保存失败，请稍后重试')
+    } finally {
+      saving.value = false
+    }
   })
 }
 // ---------------- 注销账号申请 ----------------

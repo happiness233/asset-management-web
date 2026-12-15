@@ -68,6 +68,51 @@ public class MyAccountService {
                 "/my/profile");
     }
 
+    /**
+     * 自助修改展示资料（昵称 / 真实姓名 / 手机号 / 单位名称）。
+     *
+     * <p>只更新展示字段：登录账号、角色、状态、认证结果都不接受前端传值——
+     * 归属只认 token 里的 userId，传别人的 id 也没用。企业账号的昵称与单位名称
+     * 在注册时是同一个值，这里也保持一致，避免列表展示名与资料页对不上。
+     */
+    @Transactional
+    public void updateProfile(Long userId, MyDtos.ProfileRequest req) {
+        SysUser user = requireUser(userId);
+        String nickname = trimToNull(req.nickname());
+        if (nickname == null) throw BusinessException.badRequest("昵称不能为空");
+        if (nickname.length() > 32) throw BusinessException.badRequest("昵称最多 32 个字符");
+        String phone = trimToNull(req.phone());
+        if (phone != null && !phone.matches("1[3-9]\\d{9}")) {
+            throw BusinessException.badRequest("手机号格式不正确");
+        }
+        String realName = trimToNull(req.realName());
+        if (realName != null && realName.length() > 32) {
+            throw BusinessException.badRequest("真实姓名最多 32 个字符");
+        }
+
+        boolean enterprise = "ENTERPRISE".equals(user.getRole());
+        String company = trimToNull(req.company());
+        if (enterprise && company == null) throw BusinessException.badRequest("单位名称不能为空");
+        if (company != null && company.length() > 64) {
+            throw BusinessException.badRequest("单位名称最多 64 个字符");
+        }
+
+        userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                .eq(SysUser::getId, userId)
+                .set(SysUser::getNickname, nickname)
+                .set(SysUser::getPhone, phone)
+                // 真实姓名只有个人账号有；企业账号的"展示名"是单位名称
+                .set(SysUser::getRealName, enterprise ? null : realName)
+                .set(SysUser::getCompany, enterprise ? company : user.getCompany())
+                .set(SysUser::getUpdatedAt, LocalDateTime.now()));
+    }
+
+    private static String trimToNull(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
+    }
+
     @Transactional
     public void cancelRequest(Long userId, String reason) {
         SysUser user = requireUser(userId);
