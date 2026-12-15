@@ -5,13 +5,17 @@
  * 昵称/单位名称走 `PUT /api/portal/my/profile` 真正落库，保存后从 /auth/me 重新拉一次，
  * 保证本地与库一致、刷新不回退。真实姓名由实名认证审核通过后同步（只读）；
  * 手机号换绑需验证当前手机（接口已留，短信通道未接入时前端给出提示）。
- * 改密、资料、换绑都受功能开关 `账号资料` 约束（个人 USER_PROFILE / 企业 ENT_PROFILE）。
+ * 改密强制二次验证：原密码 + 当前手机验证码；短信通道未接入时锁定入口并说明原因，
+ * 接入后自动解锁。改密、资料、换绑都受功能开关 `账号资料` 约束（个人 USER_PROFILE / 企业 ENT_PROFILE）。
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { changePassword, requestAccountCancel, withdrawAccountCancel, updateMyProfile } from '@/api'
+import {
+  changePassword, requestAccountCancel, withdrawAccountCancel, updateMyProfile,
+  fetchSmsChannel, sendPasswordCode, type SmsChannel
+} from '@/api'
 import FeatureBanner from '@/components/FeatureBanner.vue'
 import { featureForRole, featureLock } from '@/utils/features'
 import { accountProfile, loadAccountProfiles } from '@/utils/account-profile'
@@ -64,7 +68,44 @@ const typeProfile = computed(() => accountProfile(userStore.isEnterprise ? 'ENTE
 const pwdVisible = ref(false)
 const pwdSubmitting = ref(false)
 const pwdFormRef = ref<FormInstance>()
-const pwdForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '' })
+const pwdForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '', code: '' })
+
+/**
+ * 改密强制二次验证：必须验证当前绑定手机后才能改密码。
+ * 短信通道未接入（configured=false）时锁定改密入口并展示服务端给出的原因；
+ * 接入后无需改前端代码即可自动解锁。忘记密码是独立通道，不受此锁影响。
+ */
+const smsChannel = ref<SmsChannel | null>(null)
+const smsConfigured = computed(() => smsChannel.value?.configured === true)
+const smsLockReason = computed(() =>
+  smsChannel.value?.reason || '短信通道尚未接入通信服务商，验证码暂无法下发'
+)
+const codeSending = ref(false)
+const codeCountdown = ref(0)
+let codeTimer: ReturnType<typeof setInterval> | null = null
+
+function startCodeCountdown(seconds: number) {
+  codeCountdown.value = seconds
+  if (codeTimer) clearInterval(codeTimer)
+  codeTimer = setInterval(() => {
+    if (codeCountdown.value > 0) codeCountdown.value--
+    else if (codeTimer) { clearInterval(codeTimer); codeTimer = null }
+  }, 1000)
+}
+
+async function onSendPwdCode() {
+  if (codeCountdown.value > 0 || codeSending.value) return
+  codeSending.value = true
+  try {
+    const r = await sendPasswordCode()
+    startCodeCountdown(r.resendSeconds || 60)
+    ElMessage.success(`验证码已发送至当前绑定手机，${r.expireSeconds || 300} 秒内有效`)
+  } catch (e) {
+    ElMessage.error((e as Error).message || smsLockReason.value)
+  } finally {
+    codeSending.value = false
+  }
+}
 
 function validateNewPassword(_r: unknown, value: string, callback: (e?: Error) => void) {
   if (!value) return callback(new Error('请输入新密码'))
@@ -90,11 +131,14 @@ function validatePwdConfirm(_r: unknown, value: string, callback: (e?: Error) =>
 const pwdRules: FormRules = {
   oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
   newPassword: [{ validator: validateNewPassword, trigger: 'blur' }],
-  confirmPassword: [{ validator: validatePwdConfirm, trigger: 'blur' }]
+  confirmPassword: [{ validator: validatePwdConfirm, trigger: 'blur' }],
+  code: [{ required: true, message: '请输入手机验证码', trigger: 'blur' }]
 }
 
 function openPwdDialog() {
-  pwdForm.value = { oldPassword: '', newPassword: '', confirmPassword: '' }
+  pwdForm.value = { oldPassword: '', newPassword: '', confirmPassword: '', code: '' }
+  codeCountdown.value = 0
+  if (codeTimer) { clearInterval(codeTimer); codeTimer = null }
   pwdVisible.value = true
 }
 
@@ -107,7 +151,8 @@ async function onSubmitPwd() {
       await changePassword(
         userStore.user?.id ?? 0,
         pwdForm.value.oldPassword,
-        pwdForm.value.newPassword
+        pwdForm.value.newPassword,
+        pwdForm.value.code.trim()
       )
       ElMessage.success('密码修改成功，其他设备已下线，请使用新密码登录')
       pwdVisible.value = false
@@ -251,6 +296,9 @@ async function withdrawCancel() {
 onMounted(() => {
   loadCancelState()
   void loadAccountProfiles()
+  fetchSmsChannel()
+    .then((c) => { smsChannel.value = c })
+    .catch(() => { smsChannel.value = { configured: false, reason: smsLockReason.value, codeMinutes: 5, resendSeconds: 60 } })
 })
 
 </script>
@@ -318,9 +366,13 @@ onMounted(() => {
         <template v-if="!userStore.isAdmin">
           <div class="setting-row">
             <div class="setting-label">登录密码</div>
-            <div class="setting-value">建议每 90 天更换一次</div>
-            <el-button size="small" :disabled="profileLock.locked" @click="openPwdDialog">
-              {{ profileLock.locked ? '已暂停' : '修改' }}
+            <div class="setting-value">
+              <template v-if="!smsConfigured">{{ smsLockReason }}，暂不可改密（忘记密码可用找回通道）</template>
+              <template v-else-if="profileLock.locked">账号资料功能已暂停，暂不可改密</template>
+              <template v-else>建议每 90 天更换一次，需验证当前手机</template>
+            </div>
+            <el-button size="small" :disabled="profileLock.locked || !smsConfigured" @click="openPwdDialog">
+              {{ profileLock.locked ? '已暂停' : (smsConfigured ? '修改' : '未开放') }}
             </el-button>
           </div>
           <div class="setting-row">
@@ -481,15 +533,42 @@ onMounted(() => {
         <el-form-item label="确认密码" prop="confirmPassword">
           <el-input v-model="pwdForm.confirmPassword" type="password" show-password />
         </el-form-item>
+        <el-form-item label="手机验证码" prop="code">
+          <div class="pwd-code-row">
+            <el-input
+              v-model="pwdForm.code"
+              maxlength="6"
+              placeholder="当前绑定手机收到的 6 位验证码"
+              :disabled="!smsConfigured"
+            />
+            <el-button
+              size="small"
+              :disabled="!smsConfigured || codeCountdown > 0 || codeSending"
+              :loading="codeSending"
+              @click="onSendPwdCode"
+            >
+              {{ codeCountdown > 0 ? codeCountdown + 's 后重发' : '获取验证码' }}
+            </el-button>
+          </div>
+        </el-form-item>
       </el-form>
       <el-alert
+        v-if="!smsConfigured"
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="smsLockReason"
+        description="改密需验证当前手机，通道接入前请勿尝试；忘记密码请走找回密码通道。"
+      />
+      <el-alert
+        v-else
         type="info"
         :closable="false"
         title="修改成功后建议重新登录；如非本人操作请立即联系平台客服。"
       />
       <template #footer>
         <el-button @click="pwdVisible = false">取消</el-button>
-        <el-button type="primary" :loading="pwdSubmitting" @click="onSubmitPwd">
+        <el-button type="primary" :loading="pwdSubmitting" :disabled="!smsConfigured" @click="onSubmitPwd">
           确认修改
         </el-button>
       </template>
@@ -579,6 +658,10 @@ onMounted(() => {
   color: var(--ap-text-secondary, #9ca3af);
 }
 .save-item { margin-bottom: 0; }
+
+/* 改密验证码：输入框 + 获取验证码按钮同一行 */
+.pwd-code-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.pwd-code-row .el-input { flex: 1; }
 
 /* 安全设置行 */
 .setting-row {

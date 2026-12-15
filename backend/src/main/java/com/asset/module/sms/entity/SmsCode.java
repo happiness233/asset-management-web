@@ -20,6 +20,8 @@ public class SmsCode {
     public static final String LOGIN = "LOGIN";
     public static final String RESET_PASSWORD = "RESET_PASSWORD";
     public static final String BIND_PHONE = "BIND_PHONE";
+    /** 自助改密的二次验证：改密码前先验证当前绑定手机 */
+    public static final String CHANGE_PASSWORD = "CHANGE_PASSWORD";
 
     @TableId(type = IdType.AUTO)
     private Long id;

@@ -32,7 +32,7 @@ public interface SmsSender {
      *
      * @param phone   11 位手机号
      * @param code    6 位数字验证码
-     * @param scene   REGISTER / LOGIN / RESET_PASSWORD / BIND_PHONE
+     * @param scene   REGISTER / LOGIN / RESET_PASSWORD / BIND_PHONE / CHANGE_PASSWORD
      * @param minutes 有效期（分钟），部分服务商的模板需要这个参数
      */
     void send(String phone, String code, String scene, int minutes);

@@ -40,7 +40,8 @@ public class SmsCodeService {
     private static final Logger log = LoggerFactory.getLogger(SmsCodeService.class);
 
     private static final Set<String> SCENES = Set.of(
-            SmsCode.REGISTER, SmsCode.LOGIN, SmsCode.RESET_PASSWORD, SmsCode.BIND_PHONE);
+            SmsCode.REGISTER, SmsCode.LOGIN, SmsCode.RESET_PASSWORD, SmsCode.BIND_PHONE,
+            SmsCode.CHANGE_PASSWORD);
     private static final int MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
 

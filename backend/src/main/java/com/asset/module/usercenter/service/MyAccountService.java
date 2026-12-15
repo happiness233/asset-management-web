@@ -58,6 +58,21 @@ public class MyAccountService {
             throw BusinessException.badRequest("新密码不能与原密码相同");
         }
         assertPasswordPolicy(newPwd);
+        // 高危操作二次验证：普通用户/企业改密码前必须证明持有当前绑定手机。
+        // 管理员不叠加短信校验——他们本就受后台治理（动态口令 + 复核）约束，
+        // 且当前短信未接入，若强制会把后台自助改密整条路径锁死（管理死锁）。
+        // 验证码放在其它校验之后消费，避免原密码错误时白白作废一张有效的码。
+        if ("ADMIN".equals(user.getRole())) {
+            // 管理员：跳过短信验证码，走既有治理机制
+        } else {
+            String phone = user.getPhone();
+            if (phone == null || phone.isBlank()) {
+                throw BusinessException.badRequest("账号未绑定手机号，无法自助改密；请通过找回密码或联系客服处理");
+            }
+            if (!smsCodes.consume(phone, com.asset.module.sms.entity.SmsCode.CHANGE_PASSWORD, req.code())) {
+                throw BusinessException.badRequest("手机验证码不正确或已失效");
+            }
+        }
         userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
                 .eq(SysUser::getId, userId)
                 .set(SysUser::getPassword, passwordEncoder.encode(newPwd))
@@ -102,6 +117,21 @@ public class MyAccountService {
                 .set(SysUser::getNickname, nickname)
                 .set(SysUser::getCompany, enterprise ? company : user.getCompany())
                 .set(SysUser::getUpdatedAt, LocalDateTime.now()));
+    }
+
+    /**
+     * 自助改密第一步：向"当前绑定的手机号"发验证码（场景 CHANGE_PASSWORD）。
+     *
+     * <p>往当前号发码而非新号——目的是证明操作者持有账号绑定的手机。
+     * 未绑定手机号的账号直接拒绝（其改密入口应被前端锁定，走找回密码通道）；
+     * 未接短信通道时 {@link SmsCodeService#send} 抛人话提示，前端原样展示。
+     */
+    public com.asset.module.sms.dto.SmsDtos.SendResult sendPasswordCode(Long userId, String ip) {
+        SysUser user = requireUser(userId);
+        if (user.getPhone() == null || user.getPhone().isBlank()) {
+            throw BusinessException.badRequest("账号未绑定手机号，无法自助改密；请通过找回密码或联系客服处理");
+        }
+        return smsCodes.send(user.getPhone(), com.asset.module.sms.entity.SmsCode.CHANGE_PASSWORD, ip);
     }
 
     /**

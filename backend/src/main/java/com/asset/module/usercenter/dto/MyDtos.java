@@ -103,7 +103,14 @@ public final class MyDtos {
     ) {
     }
 
-    public record PasswordRequest(String oldPassword, String newPassword) {
+    /**
+     * 自助改密：原密码 + 新密码 + 当前手机验证码。
+     *
+     * <p>改密码属于高危写操作，除了原密码再要求一次"当前绑定手机"的验证码，
+     * 避免账号在用户不知情时被改密（如会话被劫持、临时借用设备）。
+     * 验证码绑的是当前手机号，未绑定手机号的账号无法自助改密。
+     */
+    public record PasswordRequest(String oldPassword, String newPassword, String code) {
     }
 
     /** 自助修改展示资料：只收昵称/单位名称。真实姓名由实名认证同步、手机号走换绑流程 */

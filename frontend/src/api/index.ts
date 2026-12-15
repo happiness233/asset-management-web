@@ -1957,7 +1957,7 @@ export function withdrawAccountCancel(accountId: number): Promise<boolean> {
 //  短信验证码（/api/auth/sms/**）
 //  服务端生成、下发短信、校验并限流；通道未接入时入口锁定并展示原因。
 // ===================================================================
-export type SmsScene = 'REGISTER' | 'LOGIN' | 'RESET_PASSWORD' | 'BIND_PHONE'
+export type SmsScene = 'REGISTER' | 'LOGIN' | 'RESET_PASSWORD' | 'BIND_PHONE' | 'CHANGE_PASSWORD'
 
 interface SmsRecord {
   phone: string
@@ -2169,16 +2169,29 @@ export function uploadFile(
 //  账号安全（/api/portal/my/password）
 // ===================================================================
 /** 修改密码 */
+/**
+ * 修改登录密码：除原密码外还需当前手机验证码。
+ * accountId 仅作占位，归属只认 token、不传给后端。
+ */
 export function changePassword(
   accountId: number,
   oldPassword: string,
-  newPassword: string
+  newPassword: string,
+  code?: string
 ): Promise<true> {
   return request<void>({
       url: '/portal/my/password',
       method: 'put',
-      data: { oldPassword, newPassword }
+      data: { oldPassword, newPassword, code }
     }).then(() => afterMyWrite(true as const))
+}
+
+/** 改密发码：向当前绑定手机号发验证码（后端不向前端暴露手机号） */
+export function sendPasswordCode(): Promise<{ success: boolean; expireSeconds: number; resendSeconds: number }> {
+  return request({
+    url: '/portal/my/password/code',
+    method: 'post'
+  })
 }
 
 /** 修改展示资料（昵称 / 单位名称）。真实姓名由实名认证同步、手机号走换绑流程 */

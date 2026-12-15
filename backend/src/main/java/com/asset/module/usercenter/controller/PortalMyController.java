@@ -159,11 +159,17 @@ public class PortalMyController {
     //  账号自助
     // ------------------------------------------------------------------
 
-    @Operation(summary = "修改登录密码")
+    @Operation(summary = "修改登录密码（需原密码 + 当前手机验证码）")
     @PutMapping("/password")
     public R<Void> changePassword(@RequestBody MyDtos.PasswordRequest req) {
         accountService.changePassword(currentUserId(), req);
         return R.ok();
+    }
+
+    @Operation(summary = "改密发码", description = "向当前绑定手机号发验证码；未接短信通道时返回不可用原因")
+    @PostMapping("/password/code")
+    public R<Object> sendPasswordCode(HttpServletRequest http) {
+        return R.ok(accountService.sendPasswordCode(currentUserId(), clientIp(http)));
     }
 
     @Operation(summary = "修改展示资料", description = "昵称/单位名称；真实姓名由实名认证同步、手机号走换绑流程")
