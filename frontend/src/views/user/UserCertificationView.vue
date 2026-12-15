@@ -287,7 +287,7 @@ load().then(() => {
       <div class="block-head">
         <div>
           <h3>个人实名认证</h3>
-          <p class="sub">所有用户都需要完成，企业用户填写经办人信息</p>
+          <p class="sub">所有用户都需要完成，企业账号填写经办人信息</p>
         </div>
         <el-tag :type="identityMeta.type" effect="dark">{{ identityMeta.text }}</el-tag>
       </div>
@@ -388,7 +388,7 @@ load().then(() => {
       <div class="block-head">
         <div>
           <h3>企业资质认证</h3>
-          <p class="sub">企业用户专属，审核通过后可发布资产</p>
+          <p class="sub">企业账号专属，审核通过后可发布资产</p>
         </div>
         <el-tag :type="enterpriseMeta.type" effect="dark">{{ enterpriseMeta.text }}</el-tag>
       </div>

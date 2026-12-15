@@ -2032,6 +2032,21 @@ export interface SmsChannel {
   resendSeconds: number
 }
 
+/** 账号类型展示配置（命名与能力标签由后端统一下发） */
+export interface AccountProfile {
+  code: 'PERSONAL' | 'ENTERPRISE'
+  name: string
+  badge: string
+  tagline: string
+  capabilities: string[]
+}
+
+export function fetchAccountProfiles(): Promise<AccountProfile[]> {
+  return request<{ profiles: AccountProfile[] }>({
+    url: '/auth/account-profiles', method: 'get'
+  }).then((r) => r.profiles || [])
+}
+
 export function fetchSmsChannel(): Promise<SmsChannel> {
   return request<SmsChannel>({ url: '/auth/sms/channel', method: 'get' })
 }

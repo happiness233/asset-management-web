@@ -72,7 +72,7 @@ const shortcuts = computed(() => {
   ]
   if (userStore.canPublish) {
     list.unshift({
-      label: '发布新资产', desc: '企业用户可发布出售、招商或法拍', path: '/my/listings', icon: 'Plus'
+      label: '发布新资产', desc: '企业账号可发布出售、招商或法拍', path: '/my/listings', icon: 'Plus'
     })
   }
   return list

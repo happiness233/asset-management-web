@@ -64,6 +64,8 @@ public class SecurityConfig {
             "/api/auth/recover-system",
             // 短信验证码：注册/登录前/找回密码的人还没有 token；
             // 通道状态接口匿名是为了让登录页也能据此锁定入口并显示原因
+            // 账号类型展示配置：注册页登录前就要读，纯展示不含权限逻辑
+            "/api/auth/account-profiles",
             "/api/auth/sms/channel",
             "/api/auth/sms/send",
             "/api/auth/sms/verify",

@@ -76,6 +76,9 @@ a {
   padding: 20px;
 }
 
+/* 独立空状态卡片：让卡片式列表的空态也有白底，不与页面背景混在一起 */
+.ap-card.empty-card { padding: 0; }
+
 /* 页面标题 */
 .ap-page-title {
   font-size: 20px;

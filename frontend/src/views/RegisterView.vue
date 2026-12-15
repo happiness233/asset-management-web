@@ -24,6 +24,7 @@ import {
 } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { loadFeatures, featureLock } from '@/utils/features'
+import { accountProfile, loadAccountProfiles } from '@/utils/account-profile'
 
 const route = useRoute()
 const router = useRouter()
@@ -228,6 +229,9 @@ async function onSendSms() {
 }
 
 const isEnt = computed(() => form.value.userType === 'ENTERPRISE')
+/** 注册页账号类型展示：后端下发命名与能力，内部 userType 码不变 */
+const personalProfile = computed(() => accountProfile('PERSONAL'))
+const enterpriseProfile = computed(() => accountProfile('ENTERPRISE'))
 
 /** 注册开关：个人与企业各自独立；停用的类型在类型卡上标记，表单换成维护提示 */
 const regLock = computed(() => featureLock(isEnt.value ? 'REGISTER_ENTERPRISE' : 'REGISTER_PERSONAL'))
@@ -304,6 +308,7 @@ onMounted(() => {
   refreshCaptcha()
   loadSmsChannel()
   void loadFeatures()
+  void loadAccountProfiles()
 })
 </script>
 
@@ -396,8 +401,8 @@ onMounted(() => {
           >
             <el-icon class="type-icon"><User /></el-icon>
             <div>
-              <b>个人用户</b>
-              <p>购房、承租、个人投资参拍</p>
+              <b>{{ personalProfile.name }}</b>
+              <p>{{ personalProfile.capabilities.join(' · ') }}</p>
               <span v-if="personalPaused" class="type-paused">暂停注册</span>
             </div>
           </div>
@@ -408,8 +413,8 @@ onMounted(() => {
           >
             <el-icon class="type-icon"><OfficeBuilding /></el-icon>
             <div>
-              <b>企业 / 机构</b>
-              <p>可发布资产，需邀请码</p>
+              <b>{{ enterpriseProfile.name }}</b>
+              <p>{{ enterpriseProfile.capabilities.join(' · ') }}</p>
               <span v-if="enterprisePaused" class="type-paused">暂停注册</span>
             </div>
           </div>

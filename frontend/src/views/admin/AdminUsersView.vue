@@ -711,7 +711,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
                 <span class="mono">@{{ current.username }}</span>
               </el-descriptions-item>
               <el-descriptions-item label="角色">
-                {{ current.role === 'ADMIN' ? '平台管理员' : '个人用户' }}
+                {{ current.role === 'ADMIN' ? '平台管理员' : '个人账号' }}
               </el-descriptions-item>
               <el-descriptions-item label="真实姓名">{{ current.realName || '—' }}</el-descriptions-item>
               <el-descriptions-item label="手机号">

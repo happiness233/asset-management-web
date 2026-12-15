@@ -40,6 +40,7 @@ public class AnonRateLimitFilter extends OncePerRequestFilter {
             "/api/auth/invite-code",
             "/api/auth/unban-request",
             "/api/auth/recover-system",
+            "/api/auth/account-profiles",
             // 匿名接口一律限流：短信发送更是直接花钱的口子，不限流就是替别人交话费
             "/api/auth/sms/channel",
             "/api/auth/sms/send",

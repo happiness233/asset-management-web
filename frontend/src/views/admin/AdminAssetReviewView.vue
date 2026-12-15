@@ -276,7 +276,7 @@ onUnmounted(onMockDataChange(load))
               :type="current.ownerAccountId && current.ownerAccountId !== 1 ? 'warning' : 'info'"
               size="small"
               effect="plain"
-            >{{ current.ownerAccountName || (current.ownerAccountId === 1 ? '平台运营' : '企业用户') }}</el-tag>
+            >{{ current.ownerAccountName || (current.ownerAccountId === 1 ? '平台运营' : '企业账号') }}</el-tag>
             <span class="cell-sub">
               {{ current.ownerAccountId && current.ownerAccountId !== 1
                 ? '（企业自主发布，需逐条审核）'

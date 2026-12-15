@@ -99,9 +99,11 @@ onUnmounted(() => { stopMock?.() })
       </div>
     </div>
 
-    <EmptyState v-if="!loading && !list.length" title="还没有浏览记录" hint="浏览过的资产会按时间记录在这里">
-      <el-button type="primary" @click="router.push('/listings')">去资产大厅看看</el-button>
-    </EmptyState>
+    <div v-if="!loading && !list.length" class="ap-card empty-card">
+      <EmptyState title="还没有浏览记录" hint="浏览过的资产会按时间记录在这里">
+        <el-button type="primary" @click="router.push('/listings')">去资产大厅看看</el-button>
+      </EmptyState>
+    </div>
   </div>
 </template>
 

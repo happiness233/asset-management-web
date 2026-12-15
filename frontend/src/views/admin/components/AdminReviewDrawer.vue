@@ -316,7 +316,7 @@ function reject() {
               >{{ revealLock.locked ? '已停用' : '查看完整' }}</el-button>
             </el-descriptions-item>
             <el-descriptions-item label="账号类型">
-              {{ isEnterprise ? `企业经办人 · ${account.company || ''}` : '个人用户' }}
+              {{ isEnterprise ? `企业账号 · ${account.company || ''}` : '个人账号' }}
             </el-descriptions-item>
             <el-descriptions-item label="提交时间">
               {{ account.identitySubmittedAt || account.createdAt }}

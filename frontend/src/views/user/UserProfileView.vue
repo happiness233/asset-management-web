@@ -14,6 +14,7 @@ import { useUserStore } from '@/stores/user'
 import { changePassword, requestAccountCancel, withdrawAccountCancel, updateMyProfile } from '@/api'
 import FeatureBanner from '@/components/FeatureBanner.vue'
 import { featureForRole, featureLock } from '@/utils/features'
+import { accountProfile, loadAccountProfiles } from '@/utils/account-profile'
 
 const userStore = useUserStore()
 
@@ -24,15 +25,6 @@ const userStore = useUserStore()
 const profileCode = computed(() => featureForRole('USER_PROFILE', userStore.isEnterprise) || 'USER_PROFILE')
 const profileLock = computed(() => featureLock(profileCode.value))
 
-/**
- * 资产发布的展示口径：个人账号是"企业专属"而不是"未开通"——
- * 后者会让用户以为补个手续就能开通，实际平台只对企业开放。
- */
-const publishMeta = computed<{ label: string; type: 'success' | 'warning' | 'info'; hint: string }>(() => {
-  if (userStore.canPublish) return { label: '已开通', type: 'success', hint: '可发布资产与法拍场次' }
-  if (userStore.isEnterprise) return { label: '待认证', type: 'warning', hint: '企业资质审核通过后自动开放' }
-  return { label: '企业专属', type: 'info', hint: '个人账号不支持发布，企业认证后可发布' }
-})
 const router = useRouter()
 const formRef = ref<FormInstance>()
 const saving = ref(false)
@@ -65,6 +57,8 @@ const form = ref({
 const realName = computed(() => userStore.user?.realName || '')
 const phone = computed(() => userStore.user?.phone || '')
 const identityVerified = computed(() => userStore.user?.identityStatus === 'APPROVED')
+/** 账号类型展示：名称/能力标签由后端下发，身份码不变 */
+const typeProfile = computed(() => accountProfile(userStore.isEnterprise ? 'ENTERPRISE' : 'PERSONAL'))
 
 // ---------------- 修改密码 ----------------
 const pwdVisible = ref(false)
@@ -146,7 +140,7 @@ const entStatus = computed(() => {
         desc: userStore.user?.rejectReason || '资质材料不符合要求，请补充后重新提交'
       }
     default:
-      return { type: 'info' as const, text: '未申请', desc: '企业用户需通过邀请码注册并完成资质审核' }
+      return { type: 'info' as const, text: '未申请', desc: '企业账号需通过邀请码注册并完成资质审核' }
   }
 })
 
@@ -254,7 +248,10 @@ async function withdrawCancel() {
   }
 }
 
-onMounted(() => { loadCancelState() })
+onMounted(() => {
+  loadCancelState()
+  void loadAccountProfiles()
+})
 
 </script>
 
@@ -273,7 +270,7 @@ onMounted(() => { loadCancelState() })
           <el-tag v-else-if="userStore.isEnterprise" :type="entStatus.type" size="small" effect="light">{{ entStatus.text }}</el-tag>
         </div>
         <div class="hero-sub">
-          {{ userStore.isAdmin ? userStore.roleLabel : (userStore.isEnterprise ? '企业 / 机构' : '个人用户') }}
+          {{ userStore.isAdmin ? userStore.roleLabel : typeProfile.name }}
           <span class="dot">·</span>
           {{ userStore.user?.createdAt ? '注册于 ' + userStore.user.createdAt.slice(0, 10) : '—' }}
         </div>
@@ -351,17 +348,20 @@ onMounted(() => { loadCancelState() })
       </div>
     </div>
 
-    <!-- 账号类型横条（管理员不涉及前台认证） -->
+    <!-- 账号类型：名称与能力标签来自后端统一下发 -->
     <div v-if="!userStore.isAdmin" class="ap-card account-strip">
-      <div class="strip-main">
-        <div class="setting-label">账号类型</div>
-        <div class="setting-value">
-          {{ userStore.isEnterprise ? '企业 / 机构' : '个人用户' }}
-          <span class="dot">·</span>
-          {{ publishMeta.hint }}
+      <div class="strip-info">
+        <div class="strip-heading">
+          <span class="strip-name">{{ typeProfile.name }}</span>
+          <el-tag :type="userStore.isEnterprise ? 'warning' : 'primary'" size="small" effect="light">
+            {{ typeProfile.badge }}
+          </el-tag>
+          <span class="strip-tagline">{{ typeProfile.tagline }}</span>
+        </div>
+        <div class="cap-tags">
+          <span v-for="cap in typeProfile.capabilities" :key="cap" class="cap-tag">{{ cap }}</span>
         </div>
       </div>
-      <el-tag :type="publishMeta.type" size="small" effect="light">{{ publishMeta.label }}</el-tag>
     </div>
 
     <!-- 注销账号（管理员账号由 SYSTEM 在后台治理，不在此自助注销） -->
@@ -603,15 +603,20 @@ onMounted(() => { loadCancelState() })
 }
 
 /* 账号类型横条 */
-.account-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
+.account-strip { padding: 16px 18px; }
+.strip-info { min-width: 0; }
+.strip-heading { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.strip-name { font-size: 14px; font-weight: 600; }
+.strip-tagline { font-size: 12px; color: var(--ap-text-secondary, #6b7280); }
+.cap-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.cap-tag {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: var(--ap-bg, #f9fafb);
+  color: var(--ap-text-secondary, #6b7280);
+  border: 1px solid var(--ap-border, #e5e7eb);
 }
-.strip-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
-.strip-main .setting-label { flex: 0 0 auto; }
 
 /* 注销危险区 */
 .danger-zone {
