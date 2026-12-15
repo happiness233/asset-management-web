@@ -7,7 +7,7 @@
  * 手机号换绑需验证当前手机（接口已留，短信通道未接入时前端给出提示）。
  * 改密、资料、换绑都受功能开关 `账号资料` 约束（个人 USER_PROFILE / 企业 ENT_PROFILE）。
  */
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/user'
@@ -263,79 +263,125 @@ onMounted(() => { loadCancelState() })
     <!-- 账号资料维护中：改密与注销都会被服务端拒，先把原因摆在最上面 -->
     <FeatureBanner :feature="profileCode" />
 
-    <!-- 基本信息 -->
-    <div class="ap-card">
-      <h2 class="title">基本信息</h2>
-      <p class="desc">
-        {{ userStore.isAdmin ? '用于后台登录与安全通知，请确保手机号可用' : '用于意向对接与通知，请确保手机号可用' }}
-      </p>
-
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" class="form">
-        <el-form-item label="登录账号">
-          <el-input :model-value="userStore.user?.username" disabled />
-          <span class="hint">登录账号不可修改</span>
-        </el-form-item>
-        <el-form-item label="昵称" prop="nickname">
-          <el-input v-model="form.nickname" placeholder="对外展示的名称" />
-        </el-form-item>
-        <el-form-item v-if="!userStore.isAdmin" label="真实姓名">
-          <el-input :model-value="realName" disabled :placeholder="identityVerified ? '—' : '完成实名认证后自动同步'" />
-          <span class="hint">
-            {{ identityVerified ? '由实名认证同步，不能自行修改' : '完成实名认证后自动同步，不能自行修改' }}
-          </span>
-        </el-form-item>
-        <el-form-item label="手机号">
-          <el-input :model-value="phone" disabled />
-          <span class="hint">换绑需验证当前手机验证码，短信通道尚未接入，暂未开放</span>
-        </el-form-item>
-        <el-form-item v-if="userStore.isEnterprise" label="单位名称">
-          <el-input v-model="form.company" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="saving" @click="onSave">保存修改</el-button>
-          <el-button v-if="!userStore.isAdmin" :disabled="profileLock.locked" @click="openPwdDialog">
-            {{ profileLock.locked ? '改密已暂停' : '修改密码' }}
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </div>
-
-    <!-- 管理员：密码不由本人自助修改 -->
-    <div v-if="userStore.isAdmin" class="ap-card">
-      <h2 class="title">密码管理</h2>
-      <p class="desc">管理员密码不在此自助修改，以免越权与审计断链。</p>
-      <el-alert type="info" :closable="false" show-icon :title="adminPwdTip.title">
-        <template #default>{{ adminPwdTip.desc }}</template>
-      </el-alert>
-      <div v-if="userStore.isSystemAdmin" class="admin-pwd-action">
-        <el-button type="primary" plain @click="router.push('/admin/admins')">前往后台修改</el-button>
-      </div>
-    </div>
-
-    <!-- 账号安全（普通用户 / 企业） -->
-    <div v-if="!userStore.isAdmin" class="ap-card">
-      <h2 class="title">账号安全</h2>
-      <p class="desc">定期修改密码，避免账号被盗用</p>
-      <div class="security-row">
-        <div>
-          <b>登录密码</b>
-          <p class="security-tip">建议每 90 天更换一次，密码至少 8 位，需包含字母、数字与特殊字符</p>
+    <!-- 档案头：头像 + 昵称 + 状态胶囊 + 注册时间 -->
+    <div class="profile-hero">
+      <div class="avatar">{{ (userStore.user?.nickname || userStore.user?.username || '?').slice(0, 1).toUpperCase() }}</div>
+      <div class="hero-main">
+        <div class="hero-line">
+          <span class="hero-name">{{ userStore.user?.nickname || userStore.user?.username }}</span>
+          <el-tag v-if="identityVerified" type="success" size="small" effect="light">已实名</el-tag>
+          <el-tag v-else-if="userStore.isEnterprise" :type="entStatus.type" size="small" effect="light">{{ entStatus.text }}</el-tag>
         </div>
-        <el-button :disabled="profileLock.locked" @click="openPwdDialog">
-          {{ profileLock.locked ? '改密已暂停' : '修改密码' }}
-        </el-button>
+        <div class="hero-sub">
+          {{ userStore.isAdmin ? userStore.roleLabel : (userStore.isEnterprise ? '企业 / 机构' : '个人用户') }}
+          <span class="dot">·</span>
+          {{ userStore.user?.createdAt ? '注册于 ' + userStore.user.createdAt.slice(0, 10) : '—' }}
+        </div>
       </div>
     </div>
 
+    <div class="profile-grid">
+      <!-- 个人资料 -->
+      <div class="ap-card info-card">
+        <h2 class="card-title">个人资料</h2>
+        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="form">
+          <el-form-item label="登录账号">
+            <div class="field-static">{{ userStore.user?.username }}</div>
+          </el-form-item>
+          <el-form-item label="昵称" prop="nickname">
+            <el-input v-model="form.nickname" placeholder="对外展示的名称" />
+          </el-form-item>
+          <el-form-item v-if="userStore.isEnterprise" label="单位名称">
+            <el-input v-model="form.company" />
+          </el-form-item>
+          <el-form-item v-if="!userStore.isAdmin" label="真实姓名">
+            <div class="field-static">
+              <span>{{ realName || (identityVerified ? '—' : '完成实名认证后自动同步') }}</span>
+              <el-tag v-if="identityVerified" type="success" size="small" effect="plain">已实名 · 锁定</el-tag>
+              <el-tag v-else size="small" effect="plain">实名后同步</el-tag>
+            </div>
+          </el-form-item>
+          <el-form-item label="手机号">
+            <div class="field-static">
+              <span>{{ phone ? phone.slice(0, 3) + '****' + phone.slice(-4) : '—' }}</span>
+              <el-tag size="small" effect="plain">暂不可改</el-tag>
+            </div>
+            <div class="field-tip">换绑需验证当前手机验证码，短信通道尚未接入</div>
+          </el-form-item>
+          <el-form-item class="save-item">
+            <el-button type="primary" :loading="saving" @click="onSave">保存资料</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
 
-    <!-- 注销账号（用户与企业通用；管理员账号由 SYSTEM 在后台治理，不在此自助注销） -->
-    <div v-if="!userStore.isAdmin" class="ap-card danger-card">
-      <h2 class="title">注销账号</h2>
-      <p class="desc">
-        注销后账号将无法登录，已发布的资产会下架，历史数据按合规要求保留{{ userStore.isEnterprise ? '；企业账号注销前请先处理在架资产与未结意向' : '' }}
-      </p>
+      <!-- 安全设置 / 管理员密码管理 -->
+      <div class="ap-card info-card">
+        <h2 class="card-title">安全设置</h2>
 
-      <!-- 申请中 -->
+        <template v-if="!userStore.isAdmin">
+          <div class="setting-row">
+            <div class="setting-label">登录密码</div>
+            <div class="setting-value">建议每 90 天更换一次</div>
+            <el-button size="small" :disabled="profileLock.locked" @click="openPwdDialog">
+              {{ profileLock.locked ? '已暂停' : '修改' }}
+            </el-button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">换绑手机</div>
+            <div class="setting-value">需验证当前手机，暂未开放</div>
+            <el-button size="small" disabled>未开放</el-button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">实名认证</div>
+            <div class="setting-value">{{ identityVerified ? '已完成，真实姓名已同步' : '未完成，可在认证中心提交' }}</div>
+            <el-button size="small" @click="router.push('/my/certification')">
+              {{ identityVerified ? '查看' : '去认证' }}
+            </el-button>
+          </div>
+        </template>
+
+        <template v-else>
+          <el-alert type="info" :closable="false" show-icon :title="adminPwdTip.title">
+            <template #default>{{ adminPwdTip.desc }}</template>
+          </el-alert>
+          <div v-if="userStore.isSystemAdmin" class="admin-pwd-action">
+            <el-button type="primary" plain @click="router.push('/admin/admins')">前往后台修改</el-button>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- 账号类型横条（管理员不涉及前台认证） -->
+    <div v-if="!userStore.isAdmin" class="ap-card account-strip">
+      <div class="strip-main">
+        <div class="setting-label">账号类型</div>
+        <div class="setting-value">
+          {{ userStore.isEnterprise ? '企业 / 机构' : '个人用户' }}
+          <span class="dot">·</span>
+          {{ publishMeta.hint }}
+        </div>
+      </div>
+      <el-tag :type="publishMeta.type" size="small" effect="light">{{ publishMeta.label }}</el-tag>
+    </div>
+
+    <!-- 注销账号（管理员账号由 SYSTEM 在后台治理，不在此自助注销） -->
+    <div v-if="!userStore.isAdmin" class="danger-zone">
+      <div class="danger-head">
+        <div>
+          <div class="setting-label">注销账号</div>
+          <div class="setting-value">
+            注销后账号无法登录，已发布资产下架，历史数据按合规要求保留
+            {{ userStore.isEnterprise ? '；企业账号请先处理在架资产与未结意向' : '' }}
+          </div>
+        </div>
+        <el-button
+          type="danger"
+          plain
+          :disabled="cancelStatus === 'PENDING' || profileLock.locked"
+          @click="openCancelDialog"
+        >申请注销</el-button>
+      </div>
+
       <el-alert
         v-if="cancelStatus === 'PENDING'"
         type="warning"
@@ -355,7 +401,6 @@ onMounted(() => { loadCancelState() })
         </template>
       </el-alert>
 
-      <!-- 被驳回 -->
       <el-alert
         v-else-if="cancelStatus === 'REJECTED'"
         type="info"
@@ -368,24 +413,9 @@ onMounted(() => { loadCancelState() })
           <p v-if="userStore.user?.cancelReviewRemark" class="cancel-line">
             原因：{{ userStore.user?.cancelReviewRemark }}
           </p>
-          <p class="cancel-line">账号可继续正常使用，如需再次申请可点击下方按钮。</p>
+          <p class="cancel-line">账号可继续正常使用，如需再次申请可点击"申请注销"。</p>
         </template>
       </el-alert>
-
-      <div class="danger-row">
-        <div>
-          <b>申请注销账号</b>
-          <p class="security-tip">
-            提交后进入 7 天冷静期，平台审核确认后才正式注销；期间可随时撤回
-          </p>
-        </div>
-        <el-button
-          type="danger"
-          plain
-          :disabled="cancelStatus === 'PENDING' || profileLock.locked"
-          @click="openCancelDialog"
-        >申请注销</el-button>
-      </div>
     </div>
 
     <!-- 注销申请弹窗 -->
@@ -434,44 +464,6 @@ onMounted(() => { loadCancelState() })
       </template>
     </el-dialog>
 
-    <!-- 账号类型与认证（管理员不涉及前台账号类型与认证） -->
-    <div v-if="!userStore.isAdmin" class="ap-card">
-      <h2 class="title">账号类型与认证</h2>
-      <p class="desc">不同账号类型可使用的功能不同</p>
-
-      <el-descriptions :column="2" border class="desc-table">
-        <el-descriptions-item label="账号类型">
-          <el-tag :type="userStore.isEnterprise ? 'warning' : 'info'" effect="plain" size="small">
-            {{ userStore.isEnterprise ? '企业 / 机构' : '个人用户' }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="角色">
-          {{ userStore.roleLabel }}
-        </el-descriptions-item>
-        <el-descriptions-item label="资产发布">
-          <el-tag :type="publishMeta.type" size="small">{{ publishMeta.label }}</el-tag>
-          <span v-if="!userStore.canPublish" class="cell-sub" style="margin-left: 8px">{{ publishMeta.hint }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="注册时间">
-          {{ userStore.user?.createdAt || '-' }}
-        </el-descriptions-item>
-        <template v-if="userStore.isEnterprise">
-          <el-descriptions-item label="企业资质">
-            <el-tag :type="entStatus.type" size="small">{{ entStatus.text }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="邀请码">
-            {{ userStore.user?.inviteCode || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="统一社会信用代码" :span="2">
-            {{ userStore.user?.creditCode || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="资质说明" :span="2">
-            {{ entStatus.desc }}
-          </el-descriptions-item>
-        </template>
-      </el-descriptions>
-    </div>
-
     <!-- 修改密码弹窗 -->
     <el-dialog v-if="!userStore.isAdmin" v-model="pwdVisible" title="修改密码" width="460px" destroy-on-close>
       <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="90px">
@@ -483,7 +475,7 @@ onMounted(() => { loadCancelState() })
             v-model="pwdForm.newPassword"
             type="password"
             show-password
-            placeholder="6-20 位，需包含字母和数字"
+            placeholder="8-32 位，含字母、数字与特殊字符"
           />
         </el-form-item>
         <el-form-item label="确认密码" prop="confirmPassword">
@@ -507,96 +499,143 @@ onMounted(() => { loadCancelState() })
 
 
 <style scoped>
-.danger-card {
-  border-color: #fecaca;
-}
-
-.danger-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px;
-  border: 1px dashed #fecaca;
-  border-radius: var(--ap-radius);
-  background: #fff7f7;
-}
-
-.cancel-alert {
-  margin-bottom: 14px;
-  align-items: flex-start;
-}
-
-.cancel-dialog-alert {
-  margin-bottom: 16px;
-  align-items: flex-start;
-}
-
-.cancel-line {
-  margin: 2px 0;
-  line-height: 1.7;
-}
-
 .profile {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.title {
-  margin: 0;
-  font-size: 17px;
-}
-
-.desc {
-  margin: 6px 0 18px;
-  font-size: 13px;
-  color: var(--ap-text-secondary);
-}
-
-.form {
-  max-width: 520px;
-}
-
-.admin-pwd-action {
-  margin-top: 12px;
-}
-
-.hint {
-  margin-left: 10px;
-  font-size: 12px;
-  color: #9ca3af;
-}
-
-.security-row {
+/* 档案头 */
+.profile-hero {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-  background: var(--ap-bg);
-  border-radius: var(--ap-radius);
+  gap: 14px;
+  padding: 18px 20px;
+  background: var(--ap-card, #fff);
+  border: 1px solid var(--ap-border, #e5e7eb);
+  border-radius: var(--ap-radius, 10px);
 }
-
-.security-row b {
-  font-size: 14px;
+.avatar {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+  background: #2563eb;
 }
-
-.security-tip {
-  margin: 4px 0 0;
+.hero-main { min-width: 0; }
+.hero-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hero-name { font-size: 17px; font-weight: 600; }
+.hero-sub {
+  margin-top: 4px;
   font-size: 12px;
-  color: var(--ap-text-secondary);
+  color: var(--ap-text-secondary, #6b7280);
+}
+.dot { margin: 0 6px; opacity: .5; }
+
+/* 两张并排卡片 */
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .profile-grid { grid-template-columns: 1fr; }
+}
+.info-card { min-width: 0; }
+.card-title {
+  margin: 0 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
 }
 
-.desc-table {
-  margin-bottom: 16px;
+/* 只读字段：文本展示，不再伪装成输入框 */
+.field-static {
+  min-height: 32px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--ap-bg, #f9fafb);
+  font-size: 13px;
+}
+.field-tip {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--ap-text-secondary, #9ca3af);
+}
+.save-item { margin-bottom: 0; }
+
+/* 安全设置行 */
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ap-border, #e5e7eb);
+}
+.setting-row:last-child { border-bottom: 0; }
+.setting-label {
+  font-size: 13px;
+  font-weight: 500;
+  flex: 0 0 76px;
+}
+.setting-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ap-text-secondary, #6b7280);
 }
 
-.upgrade {
+/* 账号类型横条 */
+.account-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+}
+.strip-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.strip-main .setting-label { flex: 0 0 auto; }
+
+/* 注销危险区 */
+.danger-zone {
+  padding: 16px 18px;
+  border: 1px solid #fecaca;
+  border-radius: var(--ap-radius, 10px);
+  background: #fff7f7;
+}
+.danger-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.danger-zone .setting-label { color: #b91c1c; text-align: left; }
+.cancel-alert {
+  margin-top: 14px;
   align-items: flex-start;
 }
-
-.upgrade :deep(.el-alert__content) {
-  line-height: 1.8;
+.cancel-dialog-alert {
+  margin-bottom: 16px;
+  align-items: flex-start;
 }
+.cancel-line { margin: 2px 0; line-height: 1.7; }
+
+.admin-pwd-action { margin-top: 12px; }
 </style>
