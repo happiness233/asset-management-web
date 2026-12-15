@@ -4,6 +4,8 @@ import com.asset.common.exception.BusinessException;
 import com.asset.module.auth.entity.SysUser;
 import com.asset.module.auth.mapper.SysUserMapper;
 import com.asset.module.notice.service.AdminNoticeService;
+import com.asset.module.sms.dto.SmsDtos;
+import com.asset.module.sms.service.SmsCodeService;
 import com.asset.module.usercenter.dto.MyDtos;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,17 +30,20 @@ public class MyAccountService {
     private final AdminNoticeService noticeService;
     /** 信任设备：改密后作废，密码换了没人能继续用旧设备的免密 */
     private final com.asset.module.auth.service.TrustedDeviceService trustedDevices;
+    private final com.asset.module.sms.service.SmsCodeService smsCodes;
 
     public MyAccountService(SysUserMapper userMapper,
                             PasswordEncoder passwordEncoder,
                             MyMessageService messageService,
                             AdminNoticeService noticeService,
-                            com.asset.module.auth.service.TrustedDeviceService trustedDevices) {
+                            com.asset.module.auth.service.TrustedDeviceService trustedDevices,
+                            com.asset.module.sms.service.SmsCodeService smsCodes) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
         this.messageService = messageService;
         this.noticeService = noticeService;
         this.trustedDevices = trustedDevices;
+        this.smsCodes = smsCodes;
     }
 
     @Transactional
@@ -69,11 +74,13 @@ public class MyAccountService {
     }
 
     /**
-     * 自助修改展示资料（昵称 / 真实姓名 / 手机号 / 单位名称）。
+     * 自助修改展示资料（昵称 / 单位名称）。
      *
-     * <p>只更新展示字段：登录账号、角色、状态、认证结果都不接受前端传值——
-     * 归属只认 token 里的 userId，传别人的 id 也没用。企业账号的昵称与单位名称
-     * 在注册时是同一个值，这里也保持一致，避免列表展示名与资料页对不上。
+     * <p>只更新"展示字段"：登录账号、角色、状态、认证结果都不接受前端传值。
+     * <b>真实姓名不接受自助修改</b>——它由实名认证审核通过后同步（CertificationService），
+     * 是身份凭据的一部分，用户随手一改就能冒充他人，等于把实名认证架空。
+     * <b>手机号也不接受在这里改</b>——换绑必须先验证当前手机（见 phone 换绑接口）。
+     * 归属只认 token 里的 userId，传别人的 id 也没用。
      */
     @Transactional
     public void updateProfile(Long userId, MyDtos.ProfileRequest req) {
@@ -81,14 +88,6 @@ public class MyAccountService {
         String nickname = trimToNull(req.nickname());
         if (nickname == null) throw BusinessException.badRequest("昵称不能为空");
         if (nickname.length() > 32) throw BusinessException.badRequest("昵称最多 32 个字符");
-        String phone = trimToNull(req.phone());
-        if (phone != null && !phone.matches("1[3-9]\\d{9}")) {
-            throw BusinessException.badRequest("手机号格式不正确");
-        }
-        String realName = trimToNull(req.realName());
-        if (realName != null && realName.length() > 32) {
-            throw BusinessException.badRequest("真实姓名最多 32 个字符");
-        }
 
         boolean enterprise = "ENTERPRISE".equals(user.getRole());
         String company = trimToNull(req.company());
@@ -97,14 +96,71 @@ public class MyAccountService {
             throw BusinessException.badRequest("单位名称最多 64 个字符");
         }
 
+        // 刻意不 set realName / phone：前者由实名认证同步，后者走换绑流程
         userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
                 .eq(SysUser::getId, userId)
                 .set(SysUser::getNickname, nickname)
-                .set(SysUser::getPhone, phone)
-                // 真实姓名只有个人账号有；企业账号的"展示名"是单位名称
-                .set(SysUser::getRealName, enterprise ? null : realName)
                 .set(SysUser::getCompany, enterprise ? company : user.getCompany())
                 .set(SysUser::getUpdatedAt, LocalDateTime.now()));
+    }
+
+    /**
+     * 换绑手机第一步：向"当前绑定的手机号"发验证码。
+     *
+     * <p>打给旧号而不是新号——换绑要证明"我是这个号的机主"，
+     * 往新号发码只能证明新号可用，任何人都能拿别人的手机号发起换绑。
+     * 未接短信通道时 {@link SmsCodeService#send} 会抛出人话提示，前端原样展示。
+     */
+    public SmsDtos.SendResult sendPhoneCode(Long userId, String ip) {
+        SysUser user = requireUser(userId);
+        if (user.getPhone() == null || user.getPhone().isBlank()) {
+            throw BusinessException.badRequest("账号未绑定手机号，无法验证身份，请联系客服");
+        }
+        return smsCodes.send(user.getPhone(), "BIND_PHONE", ip);
+    }
+
+    /**
+     * 换绑手机第二步：校验"当前手机号"收到的验证码，通过后换绑。
+     *
+     * <p>新号唯一性、格式、验证码都在这里收口；验证码绑的是旧号，
+     * 所以即便 newPhone 与旧号相同也会被唯一性/无变化校验挡掉。
+     */
+    @Transactional
+    public void bindPhone(Long userId, MyDtos.BindPhoneRequest req) {
+        SysUser user = requireUser(userId);
+        String oldPhone = user.getPhone();
+        if (oldPhone == null || oldPhone.isBlank()) {
+            throw BusinessException.badRequest("账号未绑定手机号，无法换绑");
+        }
+        String newPhone = req.newPhone() == null ? "" : req.newPhone().trim();
+        if (!newPhone.matches("1[3-9]\\d{9}")) {
+            throw BusinessException.badRequest("手机号格式不正确");
+        }
+        if (newPhone.equals(oldPhone)) {
+            throw BusinessException.badRequest("新手机号不能与当前手机号相同");
+        }
+        Long occupied = userMapper.selectCount(Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getPhone, newPhone)
+                .ne(SysUser::getId, userId));
+        if (occupied != null && occupied > 0) {
+            throw BusinessException.badRequest("该手机号已被其他账号使用");
+        }
+        if (!smsCodes.consume(oldPhone, "BIND_PHONE", req.code())) {
+            throw BusinessException.badRequest("验证码不正确或已失效");
+        }
+        userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                .eq(SysUser::getId, userId)
+                .set(SysUser::getPhone, newPhone)
+                .set(SysUser::getUpdatedAt, LocalDateTime.now()));
+        messageService.push(userId, "SYSTEM", "手机号已换绑",
+                "你的账号手机号已由 " + maskPhone(oldPhone) + " 换绑为 " + maskPhone(newPhone)
+                        + "。如非本人操作，请立即联系客服。",
+                "/my/profile");
+    }
+
+    private static String maskPhone(String phone) {
+        if (phone == null || phone.length() < 7) return "****";
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
     }
 
     private static String trimToNull(String s) {

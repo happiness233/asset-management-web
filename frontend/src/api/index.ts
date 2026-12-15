@@ -2166,17 +2166,32 @@ export function changePassword(
     }).then(() => afterMyWrite(true as const))
 }
 
-/** 修改展示资料（昵称 / 真实姓名 / 手机号 / 单位名称），归属只认 token */
+/** 修改展示资料（昵称 / 单位名称）。真实姓名由实名认证同步、手机号走换绑流程 */
 export function updateMyProfile(profile: {
   nickname: string
-  realName?: string
-  phone: string
   company?: string
 }): Promise<true> {
   return request<void>({
     url: '/portal/my/profile',
     method: 'put',
     data: profile
+  }).then(() => afterMyWrite(true as const))
+}
+
+/** 换绑手机-发验证码（发到当前绑定手机；短信通道未接入时返回不可用提示） */
+export function sendPhoneBindCode(): Promise<{ expireSeconds: number; resendSeconds: number; message: string }> {
+  return request<{ expireSeconds: number; resendSeconds: number; message: string }>({
+    url: '/portal/my/phone/code',
+    method: 'post'
+  }).then((r) => afterMyWrite(r))
+}
+
+/** 换绑手机-提交（验证码发给当前手机，通过后换成新号） */
+export function bindPhone(newPhone: string, code: string): Promise<true> {
+  return request<void>({
+    url: '/portal/my/phone',
+    method: 'put',
+    data: { newPhone, code }
   }).then(() => afterMyWrite(true as const))
 }
 

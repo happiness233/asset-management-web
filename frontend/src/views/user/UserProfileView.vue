@@ -2,9 +2,10 @@
 /**
  * 账号资料：基本信息展示 + 改密 + 注销申请
  *
- * 昵称/真实姓名/手机号/单位名称走 `PUT /api/portal/my/profile` 真正落库，
- * 保存后从 /auth/me 重新拉一次，保证本地与库一致、刷新不回退；
- * 改密与注销申请也受同一个功能开关 `账号资料` 约束（个人 USER_PROFILE / 企业 ENT_PROFILE）。
+ * 昵称/单位名称走 `PUT /api/portal/my/profile` 真正落库，保存后从 /auth/me 重新拉一次，
+ * 保证本地与库一致、刷新不回退。真实姓名由实名认证审核通过后同步（只读）；
+ * 手机号换绑需验证当前手机（接口已留，短信通道未接入时前端给出提示）。
+ * 改密、资料、换绑都受功能开关 `账号资料` 约束（个人 USER_PROFILE / 企业 ENT_PROFILE）。
  */
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -58,10 +59,12 @@ const adminPwdTip = computed(() => {
 
 const form = ref({
   nickname: userStore.user?.nickname || '',
-  realName: userStore.user?.realName || '',
-  phone: userStore.user?.phone || '',
   company: userStore.user?.company || ''
 })
+// 真实姓名来自实名认证审核通过后的同步值；手机号换绑需验证当前手机，暂未开放
+const realName = computed(() => userStore.user?.realName || '')
+const phone = computed(() => userStore.user?.phone || '')
+const identityVerified = computed(() => userStore.user?.identityStatus === 'APPROVED')
 
 // ---------------- 修改密码 ----------------
 const pwdVisible = ref(false)
@@ -126,11 +129,7 @@ async function onSubmitPwd() {
 }
 
 const rules: FormRules = {
-  nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
-  phone: [
-    { required: true, message: '请输入手机号', trigger: 'blur' },
-    { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }
-  ]
+  nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }]
 }
 
 /** 企业资质状态展示 */
@@ -160,8 +159,6 @@ async function onSave() {
       // 真正落库：以前这里只调 patchUser 改 localStorage，刷新后会被 /auth/me 拉回旧值
       await updateMyProfile({
         nickname: form.value.nickname,
-        realName: form.value.realName,
-        phone: form.value.phone,
         company: form.value.company
       })
       await userStore.refreshProfile()
@@ -282,10 +279,14 @@ onMounted(() => { loadCancelState() })
           <el-input v-model="form.nickname" placeholder="对外展示的名称" />
         </el-form-item>
         <el-form-item v-if="!userStore.isAdmin" label="真实姓名">
-          <el-input v-model="form.realName" placeholder="意向对接时的身份确认" />
+          <el-input :model-value="realName" disabled :placeholder="identityVerified ? '—' : '完成实名认证后自动同步'" />
+          <span class="hint">
+            {{ identityVerified ? '由实名认证同步，不能自行修改' : '完成实名认证后自动同步，不能自行修改' }}
+          </span>
         </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="form.phone" maxlength="11" />
+        <el-form-item label="手机号">
+          <el-input :model-value="phone" disabled />
+          <span class="hint">换绑需验证当前手机验证码，短信通道尚未接入，暂未开放</span>
         </el-form-item>
         <el-form-item v-if="userStore.isEnterprise" label="单位名称">
           <el-input v-model="form.company" />

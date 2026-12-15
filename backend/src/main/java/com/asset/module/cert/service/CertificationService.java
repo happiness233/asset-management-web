@@ -170,9 +170,10 @@ public class CertificationService {
         String masked = maskIdCard(idCard);
 
         // 1) 用户主表：状态、密文、哈希、材料、提交时间
+        // 注意：realName 不在提交时同步到账号资料——必须等审核通过（reviewIdentity）。
+        // 否则"提交后驳回"也会留下一个未经核实的姓名，资料页就会显示假实名。
         LambdaUpdateWrapper<SysUser> update = Wrappers.<SysUser>lambdaUpdate()
                 .eq(SysUser::getId, userId)
-                .set(SysUser::getRealName, realName)
                 .set(SysUser::getIdCard, crypto.encrypt(idCard))
                 .set(SysUser::getIdCardKey, key)
                 .set(SysUser::getIdentityStatus, STATUS_PENDING)
@@ -441,9 +442,14 @@ public class CertificationService {
         LambdaUpdateWrapper<SysUser> userUpdate = Wrappers.<SysUser>lambdaUpdate()
                 .eq(SysUser::getId, userId)
                 .set(SysUser::getIdentityStatus, approved ? STATUS_APPROVED : STATUS_REJECTED);
-        if (!approved) {
+        if (approved) {
+            // 实名通过 → 把核实的姓名同步到账号资料（资料页的"真实姓名"只读展示这个值）
+            userUpdate.set(SysUser::getRealName, identity.getRealName());
+        } else {
             // 关键：驳回必须释放身份证哈希，否则本人也重提不了（活锁）
             userUpdate.set(SysUser::getIdCardKey, null);
+            // 驳回不留未经核实的姓名
+            userUpdate.set(SysUser::getRealName, null);
         }
         userMapper.update(null, userUpdate);
 

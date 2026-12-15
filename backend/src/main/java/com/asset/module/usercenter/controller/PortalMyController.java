@@ -13,6 +13,7 @@ import com.asset.security.AdminPrincipal;
 import com.asset.security.AuthContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -165,11 +166,31 @@ public class PortalMyController {
         return R.ok();
     }
 
-    @Operation(summary = "修改展示资料", description = "昵称/真实姓名/手机号/单位名称；归属只认 token，功能开关 USER_PROFILE/ENT_PROFILE 生效")
+    @Operation(summary = "修改展示资料", description = "昵称/单位名称；真实姓名由实名认证同步、手机号走换绑流程")
     @PutMapping("/profile")
     public R<Void> updateProfile(@RequestBody MyDtos.ProfileRequest req) {
         accountService.updateProfile(currentUserId(), req);
         return R.ok();
+    }
+
+    @Operation(summary = "换绑手机-发验证码", description = "向当前绑定手机号发码；短信通道未接入时返回不可用原因，前端据此提示")
+    @PostMapping("/phone/code")
+    public R<Object> sendPhoneCode(HttpServletRequest http) {
+        return R.ok(accountService.sendPhoneCode(currentUserId(), clientIp(http)));
+    }
+
+    @Operation(summary = "换绑手机-提交", description = "校验当前手机收到的验证码后换成新号；接短信通道即可启用")
+    @PutMapping("/phone")
+    public R<Void> bindPhone(@RequestBody MyDtos.BindPhoneRequest req) {
+        accountService.bindPhone(currentUserId(), req);
+        return R.ok();
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        return forwarded != null && !forwarded.isBlank()
+                ? forwarded.split(",")[0].trim()
+                : request.getRemoteAddr();
     }
 
     @Operation(summary = "申请注销账号", description = "只置 PENDING，复核仍在后台")

@@ -233,6 +233,8 @@ public final class FeatureCatalog {
             // 与运营"维护中"的预期不符，已改正。
             new Rule("PUT", "/api/portal/my/password", "USER_PROFILE"),
             new Rule("PUT", "/api/portal/my/profile", "USER_PROFILE"),
+            new Rule("POST", "/api/portal/my/phone/code", "USER_PROFILE"),
+            new Rule("PUT", "/api/portal/my/phone", "USER_PROFILE"),
             new Rule("POST", "/api/portal/my/cancel-request", "USER_PROFILE"),
             new Rule("POST", "/api/portal/my/cancel-withdraw", "USER_PROFILE"),
             new Rule("*", "/api/portal/my/leads/**", "LEAD_INTENT"),
