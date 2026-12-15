@@ -8,6 +8,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AuctionSignupDialog: typeof import('./../components/AuctionSignupDialog.vue')['default']
+    CapabilityManagerDialog: typeof import('./../components/CapabilityManagerDialog.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElAside: typeof import('element-plus/es')['ElAside']
     ElBadge: typeof import('element-plus/es')['ElBadge']

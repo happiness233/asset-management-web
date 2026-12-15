@@ -2536,6 +2536,39 @@ export function getSecurityPolicy(): SecurityPolicy {
  * 在表单校验与按钮判定里被同步调用，没法改成 Promise。所以真实模式在登录后与进入后台时
  * 拉一次快照，同步函数读快照；写策略后立即回写，避免"改了但页面还是旧阈值"。
  */
+/** 后台：账号类型能力标签管理 */
+export interface AdminAccountCapability {
+  id: number
+  accountCode: 'PERSONAL' | 'ENTERPRISE'
+  label: string
+  sortNo: number
+  enabled: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export function fetchAccountCapabilities(): Promise<AdminAccountCapability[]> {
+  return request<AdminAccountCapability[]>({ url: '/admin/account-capabilities', method: 'get' })
+}
+
+export function createAccountCapability(data: {
+  accountCode: string; label: string; sortNo?: number
+}): Promise<AdminAccountCapability> {
+  return request<AdminAccountCapability>({
+    url: '/admin/account-capabilities', method: 'post', data
+  })
+}
+
+export function updateAccountCapability(id: number, data: {
+  label?: string; sortNo?: number; enabled?: number
+}): Promise<void> {
+  return request<void>({ url: '/admin/account-capabilities/' + id, method: 'put', data })
+}
+
+export function deleteAccountCapability(id: number): Promise<void> {
+  return request<void>({ url: '/admin/account-capabilities/' + id, method: 'delete' })
+}
+
 export async function fetchSecurityPolicy(): Promise<SecurityPolicy> {
   // 没有 token 就不发请求：本函数会在登录流程里被调用，早于 token 落库时请求必然 401，
   // 而 401 拦截器会清登录态 + 整页跳登录页（会把刚登录成功的会话打掉）

@@ -26,10 +26,12 @@ import { thumbOf, canPreviewImage } from '@/utils/media'
 import { useReadOnly } from '@/utils/readonly'
 import EmptyState from '@/components/EmptyState.vue'
 import FilterBar from '@/components/FilterBar.vue'
+import CapabilityManagerDialog from '@/components/CapabilityManagerDialog.vue'
 
 const userStore = useUserStore()
 /** 账号级只读：审核 / 封禁 / 删除 / 发信 / 查看明文一律置灰（服务端 403） */
 const ro = useReadOnly()
+const capabilityVisible = ref(false)
 const route = useRoute()
 const loading = ref(true)
 const rows = ref<AccountRow[]>([])
@@ -655,6 +657,7 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
     <FilterBar @search="onSearch" @reset="onReset">
       <template #extra>
         <el-button @click="load">刷新</el-button>
+        <el-button plain @click="capabilityVisible = true">能力标签</el-button>
         <el-button type="primary" plain :disabled="!selected.length || ro.disabled" :title="ro.tip" @click="openBatchMessage">批量发消息{{ selected.length ? '（' + selected.length + '）' : '' }}</el-button>
       </template>
       <el-check-tag :checked="verifyFilter === 'PENDING'" class="pending-chip" @change="togglePendingOnly">
@@ -1337,6 +1340,8 @@ async function reviewUnbanRequest(row: AccountRow, approved: boolean) {
         <el-button type="primary" :loading="unbanSubmitting" @click="submitUnbanRequest">提交申请</el-button>
       </template>
     </el-dialog>
+
+    <CapabilityManagerDialog v-model="capabilityVisible" account-code="ENTERPRISE" />
 
   </div>
 </template>

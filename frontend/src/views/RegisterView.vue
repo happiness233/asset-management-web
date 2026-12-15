@@ -42,7 +42,6 @@ const form = ref({
   phone: '',
   password: '',
   confirmPassword: '',
-  realName: '',
   company: '',
   /** 企业专属 */
   inviteCode: '',
@@ -246,7 +245,6 @@ const rules = computed<FormRules>(() => ({
   confirmPassword: [{ validator: validateConfirm, trigger: 'blur' }],
   // 注意：必填校验一律交给自定义 validator，不要再加 required: true，
   // 否则两项同时存在会导致标签前的必填星号错位
-  // realName 选填（有独立实名认证流程），不设校验规则
   company: [{ validator: validateCompany, trigger: 'blur' }],
   inviteCode: isEnt.value ? [{ validator: validateInviteCode, trigger: 'blur' }] : [],
   captchaCode: [{ validator: validateCaptcha, trigger: 'blur' }]
@@ -254,7 +252,7 @@ const rules = computed<FormRules>(() => ({
 
 /** 切换账号类型时清空企业专属字段的校验状态 */
 function onTypeChange() {
-  formRef.value?.clearValidate(['realName', 'company', 'inviteCode'])
+  formRef.value?.clearValidate(['company', 'inviteCode'])
 }
 
 // ---------------- 提交 ----------------
@@ -278,8 +276,9 @@ async function onSubmit() {
         username: form.value.username,
         password: form.value.password,
         phone: form.value.phone,
-        nickname: isEnt.value ? form.value.company : form.value.realName,
-        realName: isEnt.value ? form.value.contactTitle : form.value.realName,
+        // 个人注册不再采集真实姓名：由实名认证审核通过后同步；昵称留空由后端兜底为用户名
+        nickname: isEnt.value ? form.value.company : undefined,
+        realName: isEnt.value ? form.value.contactTitle : undefined,
         company: isEnt.value ? form.value.company : undefined,
         inviteCode: isEnt.value ? form.value.inviteCode : undefined,
         contactTitle: isEnt.value ? form.value.contactTitle : undefined
@@ -480,10 +479,6 @@ onMounted(() => {
 
             <el-form-item v-if="isEnt" label="单位名称" prop="company">
               <el-input v-model="form.company" size="large" placeholder="营业执照上的单位全称" />
-            </el-form-item>
-
-            <el-form-item v-if="!isEnt" label="真实姓名（选填）" prop="realName">
-              <el-input v-model="form.realName" size="large" placeholder="可稍后在认证中心完成实名认证" />
             </el-form-item>
 
             <el-form-item v-if="isEnt" label="平台邀请码" prop="inviteCode">

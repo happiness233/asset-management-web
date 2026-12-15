@@ -1496,4 +1496,28 @@ CREATE TABLE IF NOT EXISTS `sys_password_reset_request`
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='密码找回申请（人工核实 + 一次性重置码）';
 
-SELECT 'schema 完成：34 张表；法拍报名已启用，个人委托支持申请受理与撤回 3 天自动删除；v5.34 补齐协同消息/已读/应急恢复码三表与日志、会话、安全策略列' AS result;
+-- -------------------------------------------------------------------
+-- 账号类型能力标签：个人账号 / 企业账号各自展示哪些能力，后台可增删改。
+-- 为什么单独建表而不写死在代码里：平台功能会不断扩展，运营需要自己在后台
+-- 调整标签，不必改代码发版。这里只存展示标签，不改变 role / user_type 内部码。
+-- -------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `sys_account_capability` (
+    `id`           BIGINT       NOT NULL AUTO_INCREMENT,
+    `account_code` VARCHAR(16)  NOT NULL COMMENT '账号类型：PERSONAL / ENTERPRISE',
+    `label`        VARCHAR(32)  NOT NULL COMMENT '能力标签，如 资产委托',
+    `sort_no`      INT          NOT NULL DEFAULT 0 COMMENT '展示顺序，越小越靠前',
+    `enabled`      TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '是否展示：1 展示 / 0 隐藏',
+    `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updated_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_ac_code_label` (`account_code`, `label`),
+    KEY `idx_ac_code_sort` (`account_code`, `enabled`, `sort_no`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='账号类型能力标签（后台可配置）';
+
+-- 默认能力标签：只插入还不存在的，不覆盖运营在后台的改动
+INSERT IGNORE INTO `sys_account_capability` (`account_code`, `label`, `sort_no`) VALUES
+('PERSONAL', '资产委托', 10), ('PERSONAL', '意向对接', 20), ('PERSONAL', '法拍报名', 30),
+('ENTERPRISE', '资产发布', 10), ('ENTERPRISE', '机构处置', 20), ('ENTERPRISE', '资质审核', 30);
+
+SELECT 'schema 完成：35 张表；法拍报名已启用，个人委托支持申请受理与撤回 3 天自动删除；账号类型能力标签后台可配置' AS result;
